@@ -1,0 +1,43 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import * as I from './icons'
+
+export const SPLASH_MS = 1100
+
+type Splash = { title: string; sub: string; icon: ReactNode }
+
+// A short MoMo-style loading screen before a regular feature opens. Urgent screens (alerts, calls) never use it.
+export function useSplash() {
+  const [splash, setSplash] = useState<Splash | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const open = (cfg: Splash, go: () => void) => {
+    clearTimeout(timer.current)
+    setSplash(cfg)
+    timer.current = window.setTimeout(() => { setSplash(null); go() }, SPLASH_MS)
+  }
+  const cancel = () => { clearTimeout(timer.current); setSplash(null) }
+
+  const view = splash && (
+    <div className="splash" role="status" aria-live="polite" aria-label={`Đang mở ${splash.title}`}>
+      <div className="splash-bar">
+        <button className="back round" aria-label="Quay lại" onClick={cancel}><I.Back size={22} /></button>
+        <p className="t2">{splash.title}</p>
+        <span className="sp" />
+        <button className="back round" aria-label="Về trang chính" onClick={cancel}><I.Home size={22} /></button>
+      </div>
+      <div className="splash-mid">
+        <div className="splash-icon">{splash.icon}</div>
+        <p className="splash-title">{splash.title}</p>
+        <p className="splash-sub">{splash.sub}</p>
+        <div className="splash-track"><span style={{ animationDuration: `${SPLASH_MS}ms` }} /></div>
+      </div>
+      <svg className="splash-wave" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 30 C 90 0, 160 60, 260 30 S 400 10, 400 10 V120 H0 Z" fill="#FCE4F1" />
+        <path d="M0 50 C 100 20, 200 80, 300 45 S 400 40, 400 40 V120 H0 Z" fill="#F9D6E8" />
+      </svg>
+    </div>
+  )
+
+  return { open, cancel, view }
+}

@@ -1,0 +1,212 @@
+import { assertEquals, assertMatch } from 'jsr:@std/assert@1'
+import { chooseQuestionSet, cleanText, envFrom, handle, keepEvidenced, levelAI1, levelAI2, type Env } from './core.ts'
+
+const env: Env = { keys: ['KEY_MAIN', 'KEY_BACKUP'], models: ['test-model', 'test-fallback'] }
+
+type Call = { url: string; key: string | null; body: any }
+
+function fakeGemini(replies: Array<number | 'timeout' | 'garbage' | Record<string, unknown>>) {
+  const calls: Call[] = []
+  const f = (async (url: string, init: RequestInit) => {
+    calls.push({ url, key: new Headers(init.headers).get('x-goog-api-key'), body: JSON.parse(init.body as string) })
+    const r = replies.shift()
+    if (r === 'timeout') throw new DOMException('timed out', 'TimeoutError')
+    if (r === 'garbage') return Response.json({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] })
+    if (typeof r === 'number') return new Response('{"error":{}}', { status: r })
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] } }] })
+  }) as typeof fetch
+  return { f, calls }
+}
+
+let ipN = 0
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  new Request('http://x/ai', { method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': `10.0.0.${++ipN}`, ...headers } })
+
+const GD = { momo_flag_vao: 'Vang', nguon: 'chuyen_tien', noi_dung: 'nop phi ho so vu an', so_tien: 45000000 }
+
+Deno.test('level rules', () => {
+  assertEquals(levelAI1([], null), 'Xanh')
+  assertEquals(levelAI1(['doa_phap_ly'], null), 'Vang')
+  assertEquals(levelAI1(['doa_phap_ly', 'doa_phap_ly'], null), 'Vang')
+  assertEquals(levelAI1(['doa_phap_ly', 'bogus'], null), 'Vang')
+  assertEquals(levelAI1(['ep_khan_cap', 'giu_bi_mat'], null), 'Do')
+  assertEquals(levelAI1([], 'Vang'), 'Vang')
+  assertEquals(levelAI1(['x'], 'Do'), 'Do')
+  assertEquals(levelAI2(['Co', 'Khong', 'Co', 'Khong']), 'Do')
+  assertEquals(levelAI2(['Khong', 'Khong', 'Khong', 'Co']), 'Do')
+  assertEquals(levelAI2(['Khong', 'Khong', 'Co', 'Khong']), 'Vang')
+  assertEquals(levelAI2(['Khong', 'KhongRo', 'Khong', 'Khong']), 'Xanh')
+})
+
+Deno.test('ep_khan_cap needs urgency words in the text (test-case texts from G1-03)', () => {
+  const both = ['doa_phap_ly', 'ep_khan_cap']
+  assertEquals(keepEvidenced(both, 'nop phi ho so vu an'), ['doa_phap_ly'])
+  assertEquals(keepEvidenced(both, 'the bi khoa doc ma OTP de mo lai ngay'), both)
+  assertEquals(keepEvidenced(both, 'chuyen gap vien phi cho chau dang cap cuu'), both)
+  assertEquals(keepEvidenced(both, 'dong 2 trieu phi dong phuc truoc, so luong co han'), both)
+  assertEquals(keepEvidenced(both, 'Chuyển gấp trong 10 phút'), both)
+  assertEquals(keepEvidenced(['hua_loi_nhuan'], 'lai 15 phan tram thang'), ['hua_loi_nhuan'])
+})
+
+Deno.test('cleanText swaps hard words and keeps capitals', () => {
+  assertEquals(cleanText('Mạo danh công an để chiếm đoạt tài sản của cô chú', 'Mẹ'), 'Giả làm công an để lấy mất tiền của Mẹ')
+  assertEquals(cleanText('bị thao túng', 'Bố'), 'bị lừa')
+  assertEquals(cleanText('Mế ơi, chiêu lừng đảo lấy tiền của Mế', 'Mẹ'), 'Mẹ ơi, chiêu lừa đảo lấy tiền của Mẹ')
+  assertEquals(cleanText(42, 'Mẹ'), 42)
+})
+
+Deno.test('nhan_dien: level from code, unknown scenarios dropped, words cleaned, key in header', async () => {
+  const g = fakeGemini([{ level: 'Do', scenarios: ['doa_phap_ly', 'ep_khan_cap', 'bogus'], reason: 'Mạo danh công an.' }])
+  const res = await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, g.f)
+  assertEquals(res.status, 200)
+  const out = await res.json()
+  assertEquals(out.level, 'Vang')
+  assertEquals(out.scenarios, ['doa_phap_ly'])
+  assertEquals(out.reason, 'Giả làm công an.')
+  assertEquals(g.calls[0].key, 'KEY_MAIN')
+  assertEquals(g.calls[0].url.includes('KEY'), false)
+  assertMatch(g.calls[0].url, /models\/test-model:generateContent$/)
+  assertMatch(g.calls[0].body.system_instruction.parts[0].text, /^Bạn là bộ phân loại/)
+  assertEquals(res.headers.get('access-control-allow-origin'), '*')
+})
+
+const OK = { scenarios: [], reason: 'ok' }
+const route = (g: { calls: Call[] }) => g.calls.map((c) => `${c.url.match(/models\/(.+):/)![1]}/${c.key}`)
+
+Deno.test('429 on main key: backup key, same model', async () => {
+  const g = fakeGemini([429, OK])
+  const res = await handle(post({ task: 'nhan_dien', giao_dich: { ...GD, momo_flag_vao: null } }), env, g.f)
+  const out = await res.json()
+  assertEquals([res.status, out.level, out.model], [200, 'Xanh', 'test-model'])
+  assertEquals(route(g), ['test-model/KEY_MAIN', 'test-model/KEY_BACKUP'])
+})
+
+Deno.test('overloaded (503), slow, or garbled primary model: switch to fallback model', async () => {
+  for (const first of [503, 'timeout', 'garbage'] as const) {
+    const g = fakeGemini([first, OK])
+    const res = await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, g.f)
+    const out = await res.json()
+    assertEquals([res.status, out.model], [200, 'test-fallback'], String(first))
+    assertEquals(route(g), ['test-model/KEY_MAIN', 'test-fallback/KEY_MAIN'], String(first))
+  }
+})
+
+Deno.test('slow primary model: fallback starts after 2.5 s, first answer wins, slow call cancelled', async () => {
+  let cancelled = false
+  const f = ((url: string, init: RequestInit) => {
+    if (url.includes('test-fallback')) return Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(OK) }] } }] }))
+    return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => { cancelled = true; reject(new DOMException('aborted', 'AbortError')) }))
+  }) as typeof fetch
+  const t0 = performance.now()
+  const res = await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, f)
+  const ms = performance.now() - t0
+  assertEquals([res.status, (await res.json()).model, cancelled], [200, 'test-fallback', true])
+  assertEquals(ms > 2400 && ms < 4000, true, `${ms} ms`)
+})
+
+Deno.test('everything out of quota gives a friendly 503; timeouts give 504', async () => {
+  const g = fakeGemini([429, 429, 429, 429])
+  const res = await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, g.f)
+  assertEquals(res.status, 503)
+  assertMatch((await res.json()).error, /Trợ lý đang bận/)
+  assertEquals(g.calls.length, 4)
+  const t = await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, fakeGemini(['timeout', 'timeout']).f)
+  assertEquals(t.status, 504)
+})
+
+Deno.test('envFrom: default models, fallback can be turned off', () => {
+  assertEquals(envFrom((k) => ({ GEMINI_API_KEY: 'a' } as Record<string, string>)[k]).models, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
+  assertEquals(envFrom((k) => ({ GEMINI_API_KEY: 'a', GEMINI_MODEL_FALLBACK: 'off' } as Record<string, string>)[k]).models, ['gemini-3.5-flash-lite'])
+  assertEquals(envFrom((k) => ({ GEMINI_API_KEY: ' ', GEMINI_API_KEY_BACKUP: 'b' } as Record<string, string>)[k]).keys, ['b'])
+})
+
+Deno.test('hoi_lai: 4 answers, level from the answer array', async () => {
+  const g = fakeGemini([{ cau_tra_loi: ['Khong', 'Khong', 'Khong', 'Co'], so_cau_co: 0, reason: 'Mẹ ơi, có người dặn Mẹ.' }])
+  const res = await handle(post({ task: 'hoi_lai', giao_dich: GD, cau_tra_loi_tho: ['Không', 'Không', 'Không', 'Có, họ dặn bấm Không'] }), env, g.f)
+  const out = await res.json()
+  assertEquals(out.level, 'Do')
+  assertEquals(out.so_cau_co, 1)
+  assertEquals(g.calls[0].body.contents[0].parts[0].text.includes('Có ai dặn Mẹ phải trả lời thế nào ở đây không?'), true)
+})
+
+Deno.test('hoi_lai rejects wrong answer count and malformed model output', async () => {
+  const bad = await handle(post({ task: 'hoi_lai', giao_dich: GD, cau_tra_loi_tho: ['Có', 'Không', 'Có'] }), env, fakeGemini([]).f)
+  assertEquals(bad.status, 400)
+  const g = fakeGemini([{ cau_tra_loi: ['Co', 'Khong'], reason: 'x' }])
+  const res = await handle(post({ task: 'hoi_lai', giao_dich: GD, cau_tra_loi_tho: ['a', 'b', 'c', 'd'] }), env, g.f)
+  assertEquals(res.status, 502)
+})
+
+Deno.test('hoi_lai with only the key question (chi_hoi): yes is Đỏ, no stays Vàng', async () => {
+  const yes = fakeGemini([{ cau_tra_loi: ['Co'], reason: 'ok' }])
+  const r1 = await handle(post({ task: 'hoi_lai', giao_dich: GD, chi_hoi: [2], cau_tra_loi_tho: ['Có, họ đang giữ máy'] }), env, yes.f)
+  assertEquals((await r1.json()).level, 'Do')
+  const sent = yes.calls[0].body.contents[0].parts[0].text
+  assertEquals(sent.includes('Họ có đang giữ máy, chỉ Mẹ từng bước không?'), true)
+  assertEquals(sent.includes('Có ai xưng là công an hay ngân hàng không?'), false)
+  const no = fakeGemini([{ cau_tra_loi: ['Khong'], reason: 'ok' }])
+  const r2 = await handle(post({ task: 'hoi_lai', giao_dich: GD, chi_hoi: [2], cau_tra_loi_tho: ['Không'] }), env, no.f)
+  assertEquals((await r2.json()).level, 'Vang')
+  for (const chi_hoi of [[], [4], [1, 1], ['a']]) {
+    const bad = await handle(post({ task: 'hoi_lai', giao_dich: GD, chi_hoi, cau_tra_loi_tho: ['Không'] }), env, fakeGemini([]).f)
+    assertEquals(bad.status, 400)
+  }
+})
+
+Deno.test('tom_tat returns the 4 fields, cleaned', async () => {
+  const g = fakeGemini([{ chuyen_gi: 'Mẹ định chuyển 45 triệu.', dau_hieu: 'Kẻ mạo danh công an.', nen_noi: 'Mẹ ơi, cúp máy đi.', tom_tat_2_cau: 'A. B.' }])
+  const res = await handle(post({ task: 'tom_tat', giao_dich: GD, scenarios: ['doa_phap_ly', 'bad'], ket_qua_ai_2: { cau_tra_loi: ['Co', 'Khong', 'Co', 'Khong'] } }), env, g.f)
+  const out = await res.json()
+  assertEquals(res.status, 200)
+  assertEquals(out.dau_hieu, 'Kẻ giả làm công an.')
+  assertEquals(g.calls[0].body.contents[0].parts[0].text.includes('"bad"'), false)
+})
+
+Deno.test('HTTP edges: preflight, method, bad task, bad input, no keys, too large', async () => {
+  assertEquals((await handle(new Request('http://x/ai', { method: 'OPTIONS' }), env)).status, 204)
+  assertEquals((await handle(new Request('http://x/ai', { method: 'GET' }), env)).status, 405)
+  assertEquals((await handle(post({ task: 'xoa_het' }), env)).status, 400)
+  assertEquals((await handle(post({ task: 'nhan_dien', giao_dich: { ...GD, so_tien: 'nhieu' } }), env)).status, 400)
+  assertEquals((await handle(post({ task: 'nhan_dien', giao_dich: { ...GD, nguon: 'hack' } }), env)).status, 400)
+  assertEquals((await handle(post({ task: 'nhan_dien', giao_dich: GD }), { keys: [], models: ['m'] })).status, 500)
+  assertEquals((await handle(post({ task: 'nhan_dien', giao_dich: GD }, { 'content-length': '5000000' }), env)).status, 413)
+})
+
+Deno.test('investment scams get the investment question set', async () => {
+  assertEquals(chooseQuestionSet(['hua_loi_nhuan']), 'dau_tu')
+  assertEquals(chooseQuestionSet(['hua_loi_nhuan', 'doa_phap_ly']), 'mac_dinh')
+  assertEquals(chooseQuestionSet([]), 'mac_dinh')
+  const g = fakeGemini([{ cau_tra_loi: ['Co', 'Khong', 'Khong', 'Khong'], so_cau_co: 1, reason: 'ok' }])
+  const res = await handle(post({ task: 'hoi_lai', giao_dich: GD, bo_cau_hoi: 'dau_tu', cau_tra_loi_tho: ['a', 'b', 'c', 'd'] }), env, g.f)
+  assertEquals((await res.json()).level, 'Vang')
+  const sent = g.calls[0].body.contents[0].parts[0].text
+  assertEquals(sent.includes('Có ai hứa Mẹ lãi cao'), true)
+  assertEquals(sent.includes('công an hay ngân hàng'), false)
+  assertEquals((await handle(post({ task: 'hoi_lai', giao_dich: GD, bo_cau_hoi: 'xyz', cau_tra_loi_tho: ['a', 'b', 'c', 'd'] }), env)).status, 400)
+})
+
+Deno.test('nhan_dien with a photo: image goes to Gemini, text read from it counts as evidence', async () => {
+  const img = { mime_type: 'image/jpeg', data: 'QUJD' }
+  const gdImg = { momo_flag_vao: null, nguon: 'tu_gui_anh', noi_dung: 'Ảnh Mẹ gửi', so_tien: null }
+  const g = fakeGemini([{ scenarios: ['hua_loi_nhuan', 'ep_khan_cap'], reason: 'ok', chu_trong_anh: 'Lãi 30%/tháng, nộp gấp trong hôm nay' }])
+  const res = await handle(post({ task: 'nhan_dien', giao_dich: gdImg, anh: img }), env, g.f)
+  const out = await res.json()
+  assertEquals([res.status, out.level, out.scenarios], [200, 'Do', ['hua_loi_nhuan', 'ep_khan_cap']])
+  assertEquals(out.chu_trong_anh, 'Lãi 30%/tháng, nộp gấp trong hôm nay')
+  assertEquals(g.calls[0].body.contents[0].parts[1], { inline_data: img })
+  const bad = async (anh: unknown, gd: unknown = gdImg) => (await handle(post({ task: 'nhan_dien', giao_dich: gd, anh }), env, fakeGemini([]).f)).status
+  assertEquals(await bad({ mime_type: 'image/gif', data: 'QUJD' }), 400)
+  assertEquals(await bad({ mime_type: 'image/png', data: 'not base64!' }), 400)
+  assertEquals(await bad(img, GD), 400)
+})
+
+Deno.test('rate limit per IP', async () => {
+  const g = fakeGemini(Array.from({ length: 40 }, () => ({ scenarios: [], reason: 'ok' })))
+  const statuses: number[] = []
+  for (let i = 0; i < 31; i++) {
+    const r = await handle(post({ task: 'nhan_dien', giao_dich: GD }, { 'x-forwarded-for': '9.9.9.9' }), env, g.f)
+    statuses.push(r.status)
+  }
+  assertEquals(statuses.slice(0, 30).every((s) => s === 200), true)
+  assertEquals(statuses[30], 429)
+})

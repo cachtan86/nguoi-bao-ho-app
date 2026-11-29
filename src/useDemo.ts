@@ -1,0 +1,676 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { aiConfigured, hoiLai, nhanDien, tomTat, type Anh, type GiaoDich, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
+import { ai_2_hoi_thoai_muc_vang as AI2 } from '../supabase/functions/_shared/prompts.json'
+import { ASK_SAMPLES, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, shortVnd, type Demo, type Tx } from './scenarios'
+
+// The transfer as it will be sent: a typed amount replaces the empty one from a QR without an amount.
+export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
+  if (s.tx.amountInQr !== false || !s.amountInput) return s.tx
+  const n = Number(s.amountInput)
+  return { ...s.tx, amt: formatVnd(n), amtShort: shortVnd(n), gd: { ...s.tx.gd, so_tien: n } }
+}
+
+export type MeScreen =
+  | 'idle' | 'invite' | 'backup' | 'consent' | 'rules' | 'record' | 'home' | 'qr' | 'transfer' | 'ai' | 'ack' | 'yellow' | 'hold'
+  | 'ask' | 'askLink' | 'scan' | 'askBad' | 'askOk' | 'incoming' | 'callOut' | 'inCall' | 'wait' | 'advice' | 'result'
+export type AskInput =
+  | { kind: 'anh'; image: Anh & { preview: string } } | { kind: 'anhMau' }
+  | { kind: 'link'; text: string } | { kind: 'linkMau' } | { kind: 'noi'; text: string }
+export type ConScreen = 'start' | 'waiting' | 'home' | 'alert' | 'mild' | 'calling' | 'incoming' | 'inCall' | 'outcome' | 'done' | 'blocked'
+// One case Mẹ stopped: what Lan needs to report it (name, account, bank, amount, message, signs).
+export type Blocked = {
+  id: number; time: string; kind: 'chuyen_tien' | 'tin_la'
+  name: string; acc: string; bank: string; amt: string; note: string; signs: string[]
+}
+type Ctx = 'transfer' | 'ask' | null
+type AlertLevel = 'strong' | 'mild' | null
+type AdvKey = 'cancel' | 'safe' | 'report' | 'del' | 'ok'
+type ResKey = 'canceled' | 'sentOk' | 'sentPlain' | 'sentWarn' | 'reported' | 'deleted' | 'none'
+export type Slot<T> = { st: 'idle' | 'loading' | 'done' | 'error'; r?: T; err?: string }
+const IDLE = { st: 'idle' } as const
+
+export type State = {
+  me: MeScreen; con: ConScreen; q: number; ans: boolean[]; spoken: string[]; ctx: Ctx; level: AlertLevel
+  after: boolean; paid: boolean; contra: boolean; mb: MeScreen; cb: ConScreen; say: number
+  t: [boolean, boolean, boolean]; limit: number; first: boolean; hold: boolean; report: boolean
+  verdict: 'scam' | 'safe' | 'self' | null; adv: AdvKey | null; res: ResKey | null; cd: number
+  noAns: boolean; readOn: boolean; blocked: number; warns: number; hotline: boolean
+  blockedList: Blocked[]
+  tx: Tx; askGd: GiaoDich | null; askPreview: string | null; qset: QuestionSet
+  amountInput: string; qrScanning: boolean
+  honorific: string; userName: string
+  ai1: Slot<NhanDien>; ai2: Slot<HoiLai>; ai3: Slot<TomTat>; askAi: Slot<NhanDien>
+  ruleNote: string | null; demo: Demo['id'] | null
+  // Bumped on reset and one-tap demos, so the other device drops flows from before.
+  epoch: number
+  // Second person told when Lan does not pick up (chosen at setup, or none).
+  backup: string | null
+  // Lan pushed a message onto the hold screen; Mẹ and Lan already talked (unlocks "Vẫn chuyển").
+  lanMsg: boolean; talked: boolean
+  // Demo panel: pretend Lan will not pick up, applied when the hold screen comes up.
+  noAnsPlan: boolean
+}
+
+const init = (): State => ({
+  me: 'idle', con: 'start', q: 0, ans: [], spoken: [], ctx: null, level: null, after: false, paid: false, contra: false,
+  mb: 'home', cb: 'home', say: -1, t: [true, true, false], limit: 5, first: true, hold: true, report: true,
+  verdict: null, adv: null, res: null, cd: 0, noAns: false, readOn: false, blocked: 0, warns: 0, hotline: false, blockedList: [],
+  tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
+  backup: null, lanMsg: false, talked: false, noAnsPlan: false,
+})
+
+// Same question sets the AI uses (from the G1-03 prompt file), so screen and AI never disagree.
+export const QUESTION_SETS: Record<QuestionSet, string[]> = AI2.bo_cau_hoi
+// Since 30/11 Mẹ answers one question only, the one that best tells a scam apart:
+// someone is coaching her on the phone (police set) / told her to keep it from Lan (investment set).
+export const KEY_Q: Record<QuestionSet, number> = { mac_dinh: 2, dau_tu: 2 }
+export const QUESTION_COUNT = 1
+export const keyQuestion = (set: QuestionSet) => QUESTION_SETS[set][KEY_Q[set]]
+const YES_PHRASES: Record<QuestionSet, string[]> = {
+  mac_dinh: ['Có người xưng công an hoặc ngân hàng', 'Bị dặn giữ bí mật với Lan', 'Đang bị giữ máy, chỉ từng bước', 'Có người dặn cách trả lời Trợ lý'],
+  dau_tu: ['Được hứa lãi cao, không lỗ', 'Bị giục chuyển ngay kẻo mất suất', 'Bị dặn đừng nói với Lan', 'Có người dặn cách trả lời Trợ lý'],
+}
+export function chooseQuestionSet(scenarios: string[]): QuestionSet {
+  return scenarios.includes('hua_loi_nhuan') && !scenarios.includes('doa_phap_ly') ? 'dau_tu' : 'mac_dinh'
+}
+export const PERM_LABELS = ['Báo Lan khi có dấu hiệu lừa đảo', 'Trợ lý hỏi lại khi có rủi ro', 'Gửi kèm ảnh Mẹ chọn']
+export const LIMITS = [2, 5, 10]
+const TODAY_SENT = 9.8
+const RULE_NOTE = 'Trợ lý mạng chậm, đang dùng quy tắc có sẵn'
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+export const HONORIFICS = ['mẹ', 'bố', 'bác', 'cô', 'chú', 'bà', 'ông', 'chị', 'anh']
+// People Mẹ can pick at setup as the second contact (sample phone book).
+export const BACKUPS = [
+  { name: 'anh Nam', note: 'Con trai' },
+  { name: 'cô Hương', note: 'Em gái' },
+  { name: 'bác Tư', note: 'Hàng xóm' },
+]
+
+// Every sentence on Mẹ's phone says "Mẹ"; this swaps in the form of address picked in the demo panel.
+const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w)
+export function addrText(text: string, honorific: string): string {
+  const h = honorific.trim() || 'mẹ'
+  return text.replace(/(^|[^\p{L}])(Mẹ|mẹ)(?!\p{L})/gu, (_, pre: string, w: string) => pre + (w === 'Mẹ' ? cap(h) : h))
+}
+
+export function timeOfDay(d = new Date()): string {
+  const h = d.getHours()
+  return h >= 5 && h < 11 ? 'sáng' : h >= 11 && h < 13 ? 'trưa' : h >= 13 && h < 18 ? 'chiều' : 'tối'
+}
+
+// "chị" + "Hoa" -> "Chị Hoa"; without a name just "Chị".
+export function displayName(honorific: string, name: string): string {
+  const full = `${honorific} ${name.trim()}`.trim()
+  return full[0].toUpperCase() + full.slice(1)
+}
+
+// Local fallback when AI-2 is unreachable: the first decisive word wins ("dạ không" is Không).
+export function localYes(text: string): boolean {
+  const w = text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+  for (const x of w) {
+    if (x === 'không' || x === 'chưa') return false
+    if (['có', 'ừ', 'đúng', 'phải'].includes(x)) return true
+  }
+  return w.some((x) => x === 'dạ' || x === 'vâng')
+}
+
+// Signs as Lan reads them, from what AI-1 found (transfer) or what the assistant found (strange message).
+const SIGN_TEXT: Record<string, string> = {
+  doa_phap_ly: 'tự xưng công an, dọa nạt', hua_loi_nhuan: 'hứa lãi cao', ep_khan_cap: 'giục chuyển gấp',
+  giu_bi_mat: 'dặn giữ bí mật', du_cai_file: 'dụ cài ứng dụng lạ',
+}
+function signsOf(s: State): string[] {
+  const sc = s.ctx === 'ask' ? s.askAi.r?.scenarios ?? [] : s.ai1.r?.scenarios ?? (s.tx.momoFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
+  return sc.map((k) => SIGN_TEXT[k]).filter(Boolean)
+}
+
+export function blockEntry(s: State): Blocked {
+  const now = new Date()
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} · ${now.toLocaleDateString('vi-VN')}`
+  if (s.ctx === 'ask') {
+    const text = s.askGd?.noi_dung ?? ''
+    return { id: now.getTime(), time, kind: 'tin_la', name: 'Người gửi tin lạ', acc: '', bank: '', amt: '', note: text.slice(0, 300), signs: signsOf(s) }
+  }
+  const tx = finalTx(s)
+  return { id: now.getTime(), time, kind: 'chuyen_tien', name: tx.name, acc: tx.acc, bank: tx.bank ?? '', amt: tx.amt, note: tx.note, signs: signsOf(s) }
+}
+
+export function reportText(b: Blocked, mom: string): string {
+  const lines = [
+    `Trình báo nghi lừa đảo (${b.time})`,
+    `Người bị nhắm: ${mom}`,
+    b.kind === 'chuyen_tien' ? `Người nhận tiền: ${b.name}` : 'Nguồn: tin nhắn lạ gửi cho Mẹ',
+    b.acc && `Số tài khoản: ${b.acc}`,
+    b.bank && `Ngân hàng: ${b.bank}`,
+    b.amt && `Số tiền bị đòi chuyển: ${b.amt} (Mẹ đã hủy, chưa mất tiền)`,
+    b.note && `Lời nhắn / nội dung: ${b.note}`,
+    b.signs.length > 0 && `Dấu hiệu: ${b.signs.join(', ')}`,
+  ]
+  return lines.filter(Boolean).join('\n')
+}
+
+function alertLan(s: State, level: Exclude<AlertLevel, null>, extra: Partial<State>): Partial<State> {
+  const base: Partial<State> = { ctx: s.ctx || 'transfer', level, ...extra }
+  if (s.t[0]) base.con = level === 'strong' ? 'alert' : 'mild'
+  return base
+}
+
+export function derive(s: State) {
+  const isFlag = s.tx.momoFlag
+  const isSplit = s.tx.id === TX_CLEAN.id
+  const firstOn = isSplit && s.first
+  const overOn = isSplit && TODAY_SENT > s.limit
+  const cleanTrig = firstOn || overOn
+  const ai1Level = s.ai1.st === 'done' ? s.ai1.r!.level : null
+  const objective = isFlag || cleanTrig || ai1Level === 'Vang' || ai1Level === 'Do'
+  const fx = finalTx(s)
+  const amtShort = fx.amtShort
+  const needAmount = s.tx.amountInQr === false && !Number(s.amountInput)
+  const ctx = s.ctx
+  const ai3 = s.ai3.st === 'done' ? s.ai3.r! : null
+
+  const rows: { k: string; v: string; dot: string }[] = []
+  const said = s.ans.map((a) => (a ? YES_PHRASES[s.qset][KEY_Q[s.qset]] : null)).filter(Boolean)
+  // Only say "chuyển" in the past once the money really went out.
+  const verb = s.paid ? 'Mẹ đã chuyển' : 'Mẹ định chuyển'
+  if (ai3 && s.level === 'strong') {
+    rows.push({ k: 'Chuyện gì', v: ai3.chuyen_gi, dot: 'var(--guardian)' })
+    rows.push({ k: 'Dấu hiệu', v: ai3.dau_hieu, dot: 'var(--red)' })
+    if (ctx === 'transfer' && said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
+    if (ctx === 'ask') rows.push({ k: 'Ảnh', v: s.t[2] ? 'Có ảnh Mẹ gửi kèm' : 'Mẹ chưa cho xem ảnh', dot: 'var(--muted)' })
+  } else if (ctx === 'ask') {
+    rows.push({ k: 'Chuyện gì', v: 'Mẹ gửi tin lạ cho Trợ lý xem', dot: 'var(--guardian)' })
+    const sc = s.askAi.r?.scenarios
+    rows.push({ k: 'Dấu hiệu', v: sc?.length ? s.askAi.r!.reason : 'Hứa lãi cao, dụ cài app', dot: 'var(--red)' })
+    rows.push({ k: 'Ảnh', v: s.t[2] ? 'Có ảnh Mẹ gửi kèm' : 'Mẹ chưa cho xem ảnh', dot: 'var(--muted)' })
+  } else if (ctx === 'transfer') {
+    rows.push({
+      k: 'Chuyện gì',
+      v: s.after ? `Mẹ vẫn chuyển ${amtShort} sau khi Trợ lý khuyên dừng`
+        : isFlag ? `${verb} ${amtShort} cho người MoMo cảnh báo` : isSplit ? `${verb} ${amtShort} cho người lạ, lần 2 hôm nay` : `${verb} ${amtShort} cho ${s.tx.name}`,
+      dot: 'var(--guardian)',
+    })
+    if (isSplit) rows.push({ k: 'Khác thường', v: 'MoMo chưa gắn cờ, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
+    if (said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
+    if (s.contra) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
+    if (!s.t[1] && isFlag) rows.push({ k: 'Dấu hiệu', v: `Lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
+  }
+  const invest = (s.ai1.r?.scenarios ?? []).includes('hua_loi_nhuan')
+  const sayText = ai3 && s.level === 'strong' ? `“${ai3.nen_noi}”`
+    : ctx === 'ask' ? '“Mẹ xóa tin đó đi nhé.”' : s.level === 'strong' ? '“Mẹ cúp máy đi, có con đây.”'
+    : s.paid ? '“Mẹ vừa chuyển cho ai vậy?”'
+    : invest ? '“Mẹ ơi, khoan chuyển đã, ai bảo Mẹ góp tiền vậy?”' : '“Mẹ ơi, khoan chuyển đã, Mẹ định chuyển cho ai vậy?”'
+  if (ctx === 'transfer') {
+    rows.push({ k: 'Người nhận', v: [fx.name, fx.acc && `STK ${fx.acc}`, fx.bank].filter(Boolean).join(' · '), dot: 'var(--muted)' })
+    rows.push({ k: 'Lời nhắn', v: `“${fx.note}”`, dot: 'var(--muted)' })
+  }
+
+  // The short version Lan reads first; the rows above are behind "Xem chi tiết".
+  const mom = s.userName.trim() ? `Mẹ ${s.userName.trim()}` : 'Mẹ'
+  const signs = signsOf(s)
+  const signTxt = signs.length ? signs.join(', ') : ''
+  let alertLine = ''
+  if (ctx === 'ask') alertLine = `${mom} nhận được tin lạ${signTxt ? `: ${signTxt}` : ''}. Mẹ đã gửi cho Trợ lý xem.`
+  else if (ctx === 'transfer') {
+    const who = fx.name + (signTxt ? ` (${signTxt})` : '')
+    alertLine = s.after ? `${mom} vẫn chuyển ${amtShort} cho ${who} dù Trợ lý khuyên dừng.`
+      : s.level === 'strong' ? `${mom} đang bị ${who} đòi chuyển ${amtShort}.`
+      : s.paid ? `${mom} vừa chuyển ${amtShort} cho ${who}. Có điều khác thường.`
+      : `${mom} đang định chuyển ${amtShort} cho ${who}. Tiền chưa đi.`
+  }
+
+  let scamLabel = 'Lừa đảo · khuyên Mẹ hủy'
+  let safeLabel = 'An toàn'
+  if (ctx === 'ask') { scamLabel = 'Lừa đảo · dặn Mẹ xóa tin'; safeLabel = 'Không sao' }
+  else if (s.paid) { scamLabel = 'Lừa đảo · khuyên Mẹ báo MoMo'; safeLabel = 'Ổn' }
+
+  let doneTitle = 'Đã báo Mẹ'
+  let doneText = 'Mẹ tự quyết bước tiếp theo.'
+  if (s.verdict === 'scam') {
+    doneTitle = ctx === 'ask' ? 'Đã dặn Mẹ' : s.paid ? 'Đã khuyên Mẹ báo MoMo' : 'Đã khuyên Mẹ hủy'
+    doneText = 'Mẹ là người bấm quyết định.' + (s.report ? ' Đã phản ánh cho MoMo.' : '')
+  } else if (s.verdict === 'self') {
+    doneTitle = 'Mẹ đã tự hủy chuyển'
+    doneText = 'Không cần làm gì thêm.'
+  }
+
+  const histText = s.blocked > 0 ? `Hôm nay · đã chặn ${s.blocked} vụ` : s.warns > 0 ? `Hôm nay · ${s.warns} cảnh báo đã xem` : 'Chưa có cảnh báo nào'
+  let holdText = s.t[0] ? 'Lan đã được báo và sẽ gọi Mẹ.' : 'Mẹ đã tắt báo Lan. Mẹ tự gọi Lan nhé.'
+  if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài MoMo, hoặc tự hủy chuyển.'
+  // Two or more signs together (MoMo's flag counts as one) hold the money straight away, no questions.
+  const signalCount = new Set(s.ai1.r?.scenarios ?? []).size + (isFlag ? 1 : 0)
+  const holdNow = ai1Level === 'Do' || signalCount >= 2
+
+  const M = s.me, C = s.con
+  let aiMe = 'Bước này không dùng AI'
+  if (M === 'transfer') aiMe = s.ai1.st === 'loading' ? 'AI-1 · đang đọc lời nhắn…' : 'AI-1 · đọc lời nhắn, nhận diện kịch bản'
+  else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 · đang hiểu câu trả lời của Mẹ…' : 'AI-2 · hội thoại hỏi lại Mẹ'
+  else if (M === 'scan' || M === 'askBad' || M === 'askOk') aiMe = 'AI-1 · nhận diện kịch bản trong ảnh, link, lời kể'
+  if (s.ruleNote && (M === 'ai' || M === 'askBad' || M === 'askOk' || M === 'yellow' || M === 'hold' || M === 'ack')) aiMe = s.ruleNote
+  let aiCon = 'Bước này không dùng AI'
+  if ((C === 'alert' || C === 'mild') && s.ai3.st !== 'idle')
+    aiCon = s.ai3.st === 'loading' ? 'AI-3 · đang tóm tắt cho Lan…' : s.ai3.st === 'error' ? 'AI-3 lỗi · đang hiện tóm tắt có sẵn' : 'AI-3 · tóm tắt cho Lan'
+  else if (C === 'inCall' && ctx) aiCon = 'AI-3 · gợi ý câu nên nói'
+
+  let hint = 'Trên máy Mẹ: thử “Chuyển tiền” hoặc “Hỏi Trợ lý”'
+  if (s.demo) hint = 'Đang chạy thử một chạm, AI thật đang làm từng bước…'
+  else if (C === 'start') hint = 'Bắt đầu: bấm “Mời Mẹ” trên máy Lan, hoặc bấm một nút “Bấm thử 1 chạm”'
+  else if (M === 'invite') hint = 'Trên máy Mẹ: bấm “Đồng ý”'
+  else if (M === 'backup') hint = 'Mẹ chọn người thứ hai sẽ được báo khi Lan không nghe máy, hoặc bỏ qua'
+  else if (M === 'consent') hint = 'Bấm loa để nghe đọc. Thử tắt một quyền để xem luồng đổi'
+  else if (M === 'rules') hint = 'Mẹ tự chọn hạn mức và quy tắc'
+  else if (M === 'record') hint = 'Mẹ bấm micro rồi đọc câu dặn. Không ghi được thì bấm “Bỏ qua, ghi sau”'
+  else if (M === 'incoming' || C === 'incoming') hint = 'Bấm nút xanh để nghe máy'
+  else if (C === 'inCall') hint = 'Bấm nút đỏ để kết thúc cuộc gọi'
+  else if (C === 'outcome') hint = 'Trên máy Lan: chọn kết quả. Mẹ vẫn là người quyết định'
+  else if (M === 'advice') hint = 'Trên máy Mẹ: Mẹ tự bấm quyết định'
+  else if (C === 'alert' && M === 'hold' && !s.noAns) hint = 'Lan bấm “Gọi Mẹ” hoặc “Nhắn lên màn hình Mẹ”, hoặc thử “Lan không nghe máy” phía trên'
+  else if (C === 'alert') hint = 'Trên máy Lan: bấm “Gọi Mẹ”'
+  else if (C === 'mild') hint = 'Lan nhận tin “Cần để ý”: gọi Mẹ hoặc bấm “Đã xem”'
+  else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được, không phải chờ'
+  else if (M === 'qr') hint = 'Quét mã QR, hoặc bấm một mã mẫu: mã người lạ gửi có sẵn số tiền, mã người quen thì Mẹ tự nhập'
+  else if (M === 'transfer') hint = s.tx.amountInQr === false ? 'Mẹ nhập số tiền rồi bấm Tiếp tục' : 'Số tiền do mã QR điền sẵn. Đổi “Kịch bản” để thử tài khoản sạch, chia nhỏ'
+  else if (M === 'ai') hint = 'Bấm Có/Không, hoặc bấm micro và nói như Mẹ đang bị dẫn dắt'
+  else if (M === 'yellow') hint = s.cd > 0 && !s.talked ? '“Vẫn chuyển” mở sau 10 phút, hoặc ngay khi Mẹ đã nói chuyện với Lan (đồng hồ chạy nhanh để demo)' : 'Giờ Mẹ có thể tự quyết'
+  else if (M === 'ask') hint = 'Chọn ảnh chụp tin nhắn lạ, dán link, hoặc nói cho Trợ lý. Chưa có ảnh thì bấm “Dùng ảnh mẫu”'
+  else if (M === 'askLink') hint = 'Dán đường link hoặc tin nhắn lạ rồi bấm “Gửi cho Trợ lý”'
+  else if (M === 'scan') hint = 'Trợ lý đang xem…'
+  else if (C === 'done' || M === 'result') hint = 'Xong một vòng. Bấm “Làm lại” hoặc thử luồng khác'
+
+  const sc = s.ai1.r?.scenarios ?? (isFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
+  const yellowText = sc.includes('doa_phap_ly') ? 'Công an thật không bắt chuyển tiền.'
+    : sc.includes('hua_loi_nhuan') ? 'Lãi cao bất thường thường là lừa đảo.'
+    : sc.includes('du_cai_file') ? 'Đừng cài ứng dụng người lạ gửi.'
+    : 'Hỏi Lan một câu cho chắc nhé.'
+
+  const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
+  const stillLocked = s.cd > 0 && !s.talked
+  // Text shown on Mẹ's phone goes through x(), so the form of address picked in the panel is used everywhere.
+  const x = (t: string) => addrText(t, s.honorific)
+
+  return {
+    isFlag, firstOn, overOn, cleanTrig, objective, amtShort, rows, sayText, scamLabel, safeLabel, doneTitle, doneText,
+    histText, holdText: x(holdText), aiMe, aiCon, hint, ai1Level, yellowText: x(yellowText), alertLine, mom, holdNow, x,
+    addr: cap(s.honorific.trim() || 'mẹ'),
+    noAnsBusy: !!s.demo,
+    rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
+    sendLabel: objective ? (holdNow ? 'Tiếp tục' : s.t[1] ? 'Tiếp tục · Trợ lý hỏi 1 câu' : 'Tiếp tục') : 'Chuyển',
+    qText: x(keyQuestion(s.qset)),
+    notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
+    stillLocked,
+    stillLabel: stillLocked ? `Vẫn chuyển · sau ${mmss(s.cd)}` : 'Vẫn chuyển',
+    askNotifyText: x(s.t[0] ? 'Đã báo Lan' : 'Mẹ đã tắt báo Lan'),
+  }
+}
+
+export type Derived = ReturnType<typeof derive>
+
+// Screens of a transfer in progress: changing the QR scenario here restarts the transfer.
+const FLOW_SCREENS = new Set<MeScreen>(['transfer', 'ai', 'ack', 'yellow', 'hold', 'incoming', 'callOut', 'inCall', 'wait', 'advice', 'result'])
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Có lỗi, thử lại nhé.')
+
+// Keys never sent to the other device: the photo preview is large and only matters where it was picked.
+const LOCAL_ONLY = new Set<keyof State>(['askPreview'])
+const shareable = (st: Partial<State>) => Object.fromEntries(Object.entries(st).filter(([k]) => !LOCAL_ONLY.has(k as keyof State)))
+
+export type Sync = { send: (patch: Record<string, unknown>) => void }
+
+export function useDemo() {
+  // sRef is the source of truth and is updated immediately, so async flows (AI calls, one-tap demos)
+  // read the latest state right after an update instead of waiting for React to render.
+  const sRef = useRef<State>(init())
+  const [s, setS] = useState<State>(sRef.current)
+  const iv = useRef<number | undefined>(undefined)
+  // Bumped whenever a flow restarts, so late AI answers from an old flow are ignored.
+  const run = useRef(0)
+
+  // Two-device room: only the keys that changed go out, batched briefly so the fast countdown stays light.
+  const sync = useRef<Sync | null>(null)
+  const pending = useRef<Record<string, unknown>>({})
+  const flushT = useRef<number | undefined>(undefined)
+  const queue = (prev: State, next: State) => {
+    if (!sync.current) return
+    for (const k of Object.keys(next) as (keyof State)[]) {
+      if (next[k] !== prev[k] && !LOCAL_ONLY.has(k)) pending.current[k] = next[k]
+    }
+    if (flushT.current === undefined) {
+      flushT.current = window.setTimeout(() => {
+        flushT.current = undefined
+        const patch = pending.current
+        pending.current = {}
+        if (Object.keys(patch).length) sync.current?.send(patch)
+      }, 80)
+    }
+  }
+
+  const put = useCallback((n: State) => { const p = sRef.current; sRef.current = n; setS(n); queue(p, n) }, [])
+  const upd = useCallback((f: Partial<State> | ((p: State) => Partial<State>)) => {
+    const p = sRef.current
+    put({ ...p, ...(typeof f === 'function' ? f(p) : f) })
+  }, [put])
+
+  // A change from the other device: applied without echoing it back.
+  const applyRemote = useCallback((patch: Partial<State>) => {
+    const p = sRef.current
+    if (patch.epoch !== undefined && patch.epoch !== p.epoch) { run.current++; clearInterval(iv.current) }
+    // A countdown runs only on the device that started it; stop ours if the other side moved on.
+    if (patch.me !== undefined && patch.me !== 'yellow') clearInterval(iv.current)
+    const n = { ...p, ...patch }
+    sRef.current = n
+    setS(n)
+  }, [])
+  const room = {
+    attach: (s2: Sync | null) => { sync.current = s2 },
+    applyRemote,
+    snapshot: () => shareable(sRef.current),
+  }
+
+  useEffect(() => () => { clearInterval(iv.current); clearTimeout(flushT.current) }, [])
+
+  // 10 demo minutes run in 10 real seconds.
+  const startCd = (hold: boolean) => {
+    clearInterval(iv.current)
+    if (!hold) { upd({ cd: 0 }); return }
+    upd({ cd: 600 })
+    iv.current = window.setInterval(() => {
+      const c = sRef.current.cd - 6
+      if (c <= 0) clearInterval(iv.current)
+      upd({ cd: Math.max(0, c) })
+    }, 100)
+  }
+
+  const summarize = async (gd: GiaoDich, scenarios: string[], answers: string[] | null) => {
+    const id = run.current
+    if (!aiConfigured) { upd({ ai3: { st: 'error', err: 'Chưa nối Trợ lý AI.' } }); return }
+    upd({ ai3: { st: 'loading' } })
+    try {
+      const r = await tomTat(gd, scenarios, answers ? { cau_tra_loi: answers } : null)
+      if (id === run.current) upd({ ai3: { st: 'done', r } })
+    } catch (e) {
+      if (id === run.current) upd({ ai3: { st: 'error', err: errMsg(e) } })
+    }
+  }
+
+  const strongTransfer = (extra: Partial<State>, answers: string[] | null) => {
+    const p = sRef.current
+    upd({ ...(p.hold ? { me: 'hold', noAns: p.noAnsPlan && p.t[0] } : { me: 'yellow', cd: 0 }), ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
+    if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], answers)
+  }
+
+  const runAi1 = async (tx: Tx) => {
+    const id = run.current
+    if (!aiConfigured) { upd({ ai1: { st: 'error', err: 'Chưa nối Trợ lý AI.' } }); return null }
+    upd({ ai1: { st: 'loading' } })
+    try {
+      const r = await nhanDien(tx.gd, undefined, derive(sRef.current).addr)
+      if (id !== run.current) return null
+      upd({ ai1: { st: 'done', r } })
+      return r
+    } catch (e) {
+      if (id === run.current) upd({ ai1: { st: 'error', err: errMsg(e) } })
+      return null
+    }
+  }
+
+  const finishQuestions = async (spoken: string[]) => {
+    const id = run.current
+    let level: 'Xanh' | 'Vang' | 'Do'
+    let ans: boolean[]
+    let answers: string[] | null = null
+    let ruleNote: string | null = null
+    try {
+      if (!aiConfigured) throw new Error('offline')
+      upd({ ai2: { st: 'loading' } })
+      const set = sRef.current.qset
+      const r = await hoiLai(sRef.current.tx.gd, spoken, set, [KEY_Q[set]], derive(sRef.current).addr)
+      if (id !== run.current) return
+      upd({ ai2: { st: 'done', r } })
+      level = r.level
+      answers = r.cau_tra_loi
+      ans = r.cau_tra_loi.map((a) => a === 'Co')
+    } catch (e) {
+      if (id !== run.current) return
+      upd({ ai2: { st: 'error', err: errMsg(e) } })
+      ans = spoken.map(localYes)
+      // Same rule as the AI side for the single key question: yes is Đỏ, no stays Vàng.
+      level = ans.some(Boolean) ? 'Do' : 'Vang'
+      ruleNote = RULE_NOTE
+    }
+    const p = sRef.current
+    const base = { ans, q: QUESTION_COUNT, ruleNote }
+    if (level === 'Do') {
+      strongTransfer(base, answers)
+    } else if (level === 'Vang') {
+      upd({ ...base, me: 'yellow', ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
+      startCd(p.hold)
+    } else {
+      upd({ ...base, me: 'ack', paid: true, contra: p.tx.momoFlag, ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
+    }
+  }
+
+  const answerText = (text: string) => {
+    const p = sRef.current
+    if (p.me !== 'ai' || p.spoken.length >= QUESTION_COUNT || p.ai2.st === 'loading') return
+    const spoken = [...p.spoken, text]
+    upd({ spoken, q: spoken.length, ans: spoken.map(localYes) })
+    if (spoken.length === QUESTION_COUNT) return finishQuestions(spoken)
+  }
+
+  const goTransfer = (tx: Tx) => {
+    run.current++
+    clearInterval(iv.current)
+    upd({
+      me: 'transfer', tx, ctx: null, level: null, ans: [], spoken: [], q: 0, after: false, paid: false, contra: false,
+      noAns: false, hotline: false, ai1: IDLE, ai2: IDLE, ai3: IDLE, ruleNote: null, amountInput: '', qrScanning: false,
+      lanMsg: false, talked: false, cd: 0,
+    })
+    return runAi1(tx)
+  }
+
+  const send = () => {
+    if (sRef.current.ai1.st === 'loading' || derive(sRef.current).needAmount) return
+    // Lock in a typed amount so every later screen and the AI summary use it.
+    upd({ tx: finalTx(sRef.current) })
+    const p = sRef.current
+    const d = derive(p)
+    if (!d.objective) { upd({ me: 'result', res: 'sentPlain' }); return }
+    if (d.holdNow) { strongTransfer({}, null); return }
+    if (p.t[1]) { upd({ me: 'ai', q: 0, ans: [], spoken: [], ai2: IDLE, qset: chooseQuestionSet(p.ai1.r?.scenarios ?? []) }); return }
+    upd({ me: 'ack', paid: true, contra: false, ...alertLan(p, 'mild', { ctx: 'transfer' }) })
+  }
+
+  const askAssistant = async (input: AskInput) => {
+    const id = ++run.current
+    const base = { momo_flag_vao: null, so_tien: null }
+    const gd: GiaoDich =
+      input.kind === 'noi' ? { ...base, nguon: 'tu_ke_giong_noi', noi_dung: input.text }
+      : input.kind === 'link' ? { ...base, nguon: 'tu_gui_link', noi_dung: input.text }
+      : input.kind === 'anh' ? { ...base, nguon: 'tu_gui_anh', noi_dung: 'Ảnh Mẹ gửi (đọc chữ trong ảnh)' }
+      : input.kind === 'anhMau' ? { ...base, nguon: ASK_SAMPLES.anh.nguon, noi_dung: ASK_SAMPLES.anh.noi_dung }
+      : { ...base, nguon: ASK_SAMPLES.link.nguon, noi_dung: ASK_SAMPLES.link.noi_dung }
+    const image = input.kind === 'anh' ? { mime_type: input.image.mime_type, data: input.image.data } : undefined
+    const sample = input.kind === 'anhMau' || input.kind === 'linkMau'
+    upd({ me: 'scan', readOn: false, askGd: gd, askPreview: input.kind === 'anh' ? input.image.preview : null, askAi: { st: 'loading' }, ai3: IDLE, ruleNote: null })
+    let bad: boolean
+    try {
+      if (!aiConfigured) throw new Error('Chưa nối Trợ lý AI.')
+      const [r] = await Promise.all([nhanDien(gd, image, derive(sRef.current).addr), sleep(900)])
+      if (id !== run.current) return
+      upd({ askAi: { st: 'done', r } })
+      bad = r.level !== 'Xanh'
+    } catch (e) {
+      if (id !== run.current) return
+      // What Mẹ really sent cannot be judged by fixed rules, so ask her to retry instead of guessing.
+      if (!sample) { upd({ me: input.kind === 'link' ? 'askLink' : 'ask', askAi: { st: 'error', err: errMsg(e) } }); return }
+      upd({ askAi: { st: 'error', err: errMsg(e) }, ruleNote: RULE_NOTE })
+      bad = input.kind === 'anhMau'
+    }
+    if (!bad) { upd({ me: 'askOk' }); return }
+    const p = sRef.current
+    upd({ me: 'askBad', ...alertLan(p, 'strong', { ctx: 'ask' }) })
+    const r = p.askAi.r
+    if (p.t[0]) void summarize({ ...gd, noi_dung: r?.chu_trong_anh || gd.noi_dung }, r?.scenarios ?? [], null)
+  }
+
+  // G2-05: one tap runs the whole chain on the real AI, pausing so judges can read each step.
+  const runDemo = async (demo: Demo) => {
+    run.current++
+    clearInterval(iv.current)
+    const k = sRef.current
+    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1 })
+    const start = run.current
+    // Pauses kept short (30/11 feedback: the alert took ~15 s); the AI calls themselves run as fast as they can.
+    await sleep(300)
+    if (start !== run.current) return
+    upd({ me: 'qr', qrScanning: true })
+    await sleep(1100)
+    if (start !== run.current) return
+    const r = await goTransfer(demo.tx)
+    const id = run.current
+    if (demo.tx.amountInQr === false && demo.tx.gd.so_tien) {
+      await sleep(700)
+      if (id !== run.current) return
+      upd({ amountInput: String(demo.tx.gd.so_tien) })
+    }
+    await sleep(900)
+    if (id !== run.current) return
+    if (!r && !demo.tx.momoFlag) { upd({ demo: null }); return }
+    send()
+    if (sRef.current.me === 'ai') {
+      await sleep(1300)
+      if (id !== run.current) return
+      await answerText(demo.answers[KEY_Q[sRef.current.qset]] ?? 'Không')
+    }
+    if (id === run.current) upd({ demo: null })
+  }
+
+  const finishMe = (res: ResKey, extra: Partial<State> = {}) => upd({ me: 'result', res, ...extra })
+  const restore = () => upd((p) => ({ me: p.mb, con: p.cb }))
+
+  const actions = {
+    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, epoch: sRef.current.epoch + 1 }) },
+    setScenario: (id: 'flag' | 'clean') => {
+      const tx = id === 'flag' ? TX_FLAG : TX_CLEAN
+      const p = sRef.current
+      // Mid-flow (transfer screen or anything after it): start over with the new QR instead of only swapping the amount.
+      if (!FLOW_SCREENS.has(p.me) || p.ctx === 'ask') { upd({ tx }); return }
+      if (p.me === 'transfer' && p.tx.amountInQr === false) { upd({ tx }); return }
+      upd({ con: p.con === 'start' || p.con === 'waiting' ? p.con : 'home', verdict: null, adv: null, res: null, epoch: p.epoch + 1 })
+      void goTransfer(tx)
+    },
+    // Can be switched on beforehand; it takes effect when Mẹ's phone holds the money.
+    noAnswer: () => upd((p) => {
+      const on = !p.noAnsPlan
+      return { noAnsPlan: on, noAns: on && p.me === 'hold' && p.t[0] }
+    }),
+    setProfile: (honorific: string, userName: string) => upd({ honorific, userName: userName.slice(0, 20) }),
+    invite: () => upd({ con: 'waiting', me: 'invite' }),
+    later: () => upd({ con: 'start', me: 'idle' }),
+    agree: () => upd({ me: 'backup' }),
+    pickBackup: (backup: string | null) => upd({ backup, me: 'consent' }),
+    lanNudge: () => upd({ lanMsg: true }),
+    flipPerm: (i: number) => upd((p) => { const t = [...p.t] as State['t']; t[i] = !t[i]; return { t } }),
+    setSay: (i: number) => upd({ say: i }),
+    toRules: () => upd({ me: 'rules', say: -1 }),
+    pickLimit: (limit: number) => upd({ limit }),
+    flipFirst: () => upd((p) => ({ first: !p.first })),
+    flipHold: () => upd((p) => ({ hold: !p.hold })),
+    toRecord: () => upd({ me: 'record' }),
+    finish: () => upd({ me: 'home', con: 'home' }),
+    meHome: () => upd({ me: 'home' }),
+    toQr: () => upd({ me: 'qr', qrScanning: false }),
+    // A stranger's QR uses the current scenario (amount already inside); a friend's QR has no amount.
+    scanSample: (kind: 'nguoi_la' | 'nguoi_quen') => {
+      void goTransfer(kind === 'nguoi_quen' ? TX_FRIEND_NO_AMOUNT : sRef.current.tx.id === TX_CLEAN.id ? TX_CLEAN : TX_FLAG)
+    },
+    scanned: (tx: Tx) => { void goTransfer(tx) },
+    setAmount: (digits: string) => upd({ amountInput: digits.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10) }),
+    retryAi1: () => { void runAi1(sRef.current.tx) },
+    toAsk: () => upd({ me: 'ask', ctx: null, level: null, noAns: false, askAi: IDLE }),
+    toAskLink: () => upd({ me: 'askLink', askAi: IDLE }),
+    send,
+    yes: () => { void answerText('Có') },
+    no: () => { void answerText('Không') },
+    answerText: (text: string) => { void answerText(text) },
+    meCancel: () => {
+      clearInterval(iv.current)
+      upd((p) => ({
+        me: 'result', res: 'canceled', blocked: p.blocked + 1, blockedList: [blockEntry(p), ...p.blockedList],
+        ...(p.con === 'alert' || p.con === 'mild' ? { con: 'done' as ConScreen, verdict: 'self' as const } : {}),
+      }))
+    },
+    stillSend: () => {
+      const p = sRef.current
+      upd({ me: 'result', res: 'sentWarn', paid: true, after: true, ...alertLan(p, 'strong', { ctx: 'transfer', after: true }) })
+      if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], p.ai2.r?.cau_tra_loi ?? null)
+    },
+    ask: (input: AskInput) => { void askAssistant(input) },
+    askError: (err: string) => upd({ askAi: { st: 'error', err } }),
+    setReadOn: (readOn: boolean) => upd({ readOn }),
+    callLan: () => upd((p) => ({ me: 'callOut', con: 'incoming', mb: p.me, cb: p.con })),
+    callMe: () => upd((p) => ({ con: 'calling', me: 'incoming', mb: p.me, cb: p.con })),
+    callHotline: () => upd({ hotline: true }),
+    restoreCall: restore,
+    pickUp: () => upd({ me: 'inCall', con: 'inCall', talked: true }),
+    endCall: () => upd((p) => (p.ctx && p.cb !== 'home' && p.cb !== 'done' ? { con: 'outcome', me: 'wait' } : { me: p.mb, con: p.cb })),
+    toggleReport: () => upd((p) => ({ report: !p.report })),
+    scam: () => upd((p) => ({ con: 'done', verdict: 'scam', me: 'advice', adv: p.ctx === 'ask' ? 'del' : p.paid ? 'report' : 'cancel' })),
+    safe: () => upd((p) => ({ con: 'done', verdict: 'safe', me: 'advice', adv: p.ctx === 'ask' || p.paid ? 'ok' : 'safe' })),
+    seen: () => upd((p) => ({ con: 'home', warns: p.warns + 1 })),
+    resultHome: () => {
+      clearInterval(iv.current)
+      upd((p) => ({ me: 'home', ctx: p.con === 'done' || p.con === 'alert' || p.con === 'mild' ? p.ctx : null }))
+    },
+    conDone: () => upd((p) => ({ con: 'home', ctx: p.me === 'home' ? null : p.ctx })),
+    toBlocked: () => upd({ con: 'blocked' }),
+    conHome: () => upd({ con: 'home' }),
+    advPrimary: () => {
+      const p = sRef.current
+      switch (p.adv) {
+        case 'cancel': finishMe('canceled', { blocked: p.blocked + 1, blockedList: [blockEntry(p), ...p.blockedList] }); break
+        case 'safe': finishMe('sentOk'); break
+        case 'report': finishMe('reported', { blockedList: [blockEntry(p), ...p.blockedList] }); break
+        case 'del': finishMe('deleted', { blocked: p.blocked + 1, blockedList: [blockEntry(p), ...p.blockedList] }); break
+        default: finishMe('none')
+      }
+    },
+    advSecondary: () => {
+      switch (sRef.current.adv) {
+        case 'cancel': upd((p) => ({ me: p.mb === 'yellow' ? 'yellow' : 'hold' })); break
+        case 'safe': finishMe('canceled'); break
+        case 'report': finishMe('none'); break
+      }
+    },
+    runDemo: (demo: Demo) => { void runDemo(demo) },
+  }
+
+  return { s, d: derive(s), a: actions, room }
+}
+
+export type Actions = ReturnType<typeof useDemo>['a']
+
+export function advice(s: State, amtShort: string) {
+  const map = {
+    cancel: { title: 'Lan khuyên Mẹ hủy', text: 'Lan đã gọi và thấy có dấu hiệu lừa đảo.', pLabel: `Hủy chuyển ${amtShort}`, bg: 'var(--red)', sLabel: 'Để Mẹ xem lại' },
+    safe: { title: 'Lan xác nhận an toàn', text: 'Mẹ tự quyết có chuyển tiếp hay không.', pLabel: `Chuyển ${amtShort}`, bg: 'var(--brand)', sLabel: 'Không chuyển nữa' },
+    report: { title: 'Lan khuyên Mẹ báo MoMo', text: 'Báo sớm để MoMo kiểm tra giao dịch.', pLabel: 'Phản ánh giao dịch', bg: 'var(--brand)', sLabel: 'Để sau' },
+    del: { title: 'Lan dặn Mẹ xóa tin', text: 'Đừng bấm link, đừng cài app trong tin đó.', pLabel: 'Đã xóa tin', bg: 'var(--brand)', sLabel: '' },
+    ok: { title: 'Lan xem rồi, không sao', text: 'Mẹ yên tâm nhé.', pLabel: 'Về trang chính', bg: 'var(--brand)', sLabel: '' },
+  }
+  return map[s.adv ?? 'ok']
+}
+
+export function result(s: State, amtShort: string) {
+  const map = {
+    canceled: { title: 'Mẹ an toàn rồi', text: `Đã hủy chuyển ${amtShort}.`, bg: 'var(--green-bg)', color: 'var(--green)' },
+    sentOk: { title: `Đã chuyển ${amtShort}`, text: 'Lan xác nhận an toàn.', bg: 'var(--green-bg)', color: 'var(--green)' },
+    sentPlain: { title: `Đã chuyển ${amtShort}`, text: 'Giao dịch thành công.', bg: 'var(--green-bg)', color: 'var(--green)' },
+    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: '#F0E9EE', color: 'var(--text-2)' },
+    reported: { title: 'Đã gửi phản ánh', text: 'MoMo sẽ kiểm tra giao dịch này.', bg: 'var(--green-bg)', color: 'var(--green)' },
+    deleted: { title: 'Mẹ an toàn rồi', text: 'Đã xóa tin lạ.', bg: 'var(--green-bg)', color: 'var(--green)' },
+    none: { title: 'Mẹ yên tâm nhé', text: 'Lan luôn ở đây.', bg: 'var(--green-bg)', color: 'var(--green)' },
+  }
+  return map[s.res ?? 'none']
+}

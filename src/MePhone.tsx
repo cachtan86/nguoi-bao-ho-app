@@ -1,0 +1,533 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import * as I from './icons'
+import { BACKUPS, LIMITS, PERM_LABELS, displayName, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import type { Recorder } from './useRecorder'
+import { speak, stopSpeaking } from './speak'
+import { SCENARIO_LABEL } from './scenarios'
+import { canListen, useSpeech } from './useSpeech'
+import { prepareImage } from './image'
+import { QrScanner } from './QrScanner'
+import { txFromQr } from './scenarios'
+import { useSplash } from './Splash'
+
+export const COMMITMENT = '“Ai bảo giữ bí mật mà chuyển tiền, đó là lừa đảo. Mẹ sẽ gọi Lan.”'
+// What Lan pushes onto the hold screen when the scammer keeps Mẹ on the line and a call cannot get through.
+export const LAN_NUDGE = 'Mẹ cúp máy người lạ đi, Lan đang gọi.'
+// A real call blocks other apps; the 30 minutes are explained by what happens at the end, not as a deadline.
+const HOLD_TITLE = 'Tiền của Mẹ đang được giữ lại, chưa mất.'
+const HOLD_END = 'Sau 30 phút, tiền tự trả về ví Mẹ.'
+
+const Avatar = ({ ch, size, font, bg = 'var(--guardian-soft)', color = 'var(--guardian)', ring }: { ch: string; size: number; font: number; bg?: string; color?: string; ring?: boolean }) => (
+  <div className="av" style={{ width: size, height: size, background: bg, color, fontSize: font, boxShadow: ring ? '0 0 0 16px rgba(255,255,255,.08)' : undefined }}>{ch}</div>
+)
+
+// Round call button with its word underneath (icons alone are hard to read for older users).
+export const CallBtn = ({ label, bg, onClick, children }: { label: string; bg: string; onClick: () => void; children: React.ReactNode }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+    <button className="rnd" aria-label={label} onClick={onClick} style={{ background: bg }}>{children}</button>
+    <span style={{ fontSize: 18, fontWeight: 600 }} aria-hidden="true">{label}</span>
+  </div>
+)
+
+const BackBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
+  <div className="bar"><button className="back" aria-label="Quay lại" onClick={onBack}><I.Back size={22} /></button><p className="t2">{title}</p></div>
+)
+
+const Switch = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => (
+  <button className={`sw${on ? ' on' : ''}`} aria-label={label} aria-pressed={on} onClick={onClick}><span className="knob" /></button>
+)
+
+const LEVEL_STYLE = {
+  Xanh: { label: 'Chưa thấy dấu hiệu lừa', bg: 'var(--green-bg)', color: 'var(--green)', border: 'var(--green)' },
+  Vang: { label: 'Cần hỏi lại', bg: 'var(--yellow-bg)', color: 'var(--yellow-text)', border: 'var(--yellow)' },
+  Do: { label: 'Nguy cơ lừa đảo cao', bg: 'var(--red-bg)', color: 'var(--red-text)', border: 'var(--red)' },
+} as const
+
+function Ai1Card({ s, d, onRetry }: { s: State; d: Derived; onRetry: () => void }) {
+  const box = { borderRadius: 18, padding: '12px 14px', display: 'flex', flexDirection: 'column' as const, gap: 6 }
+  if (s.ai1.st === 'loading') return (
+    <div style={{ ...box, background: 'var(--guardian-soft)' }} aria-live="polite"><span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
+      <span style={{ fontSize: 18, fontWeight: 600, color: 'var(--guardian)' }}>Trợ lý đang đọc lời nhắn…</span></div>
+  )
+  if (s.ai1.st === 'error') return (
+    <div style={{ ...box, background: '#fff', border: '1px dashed #D9CCD5' }} aria-live="polite">
+      <span style={{ fontSize: 17, color: 'var(--text-2)' }}>{s.ai1.err} Giao dịch vẫn theo nhãn của MoMo.</span>
+      <button className="seg" style={{ alignSelf: 'flex-start' }} onClick={onRetry}>Thử lại</button></div>
+  )
+  if (s.ai1.st !== 'done') return null
+  const r = s.ai1.r!
+  const st = d.holdNow ? LEVEL_STYLE.Do : LEVEL_STYLE[r.level]
+  return (
+    <div style={{ ...box, background: st.bg, border: `1.5px solid ${st.border}` }} aria-live="polite">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span className="tag nb">Người Bảo Hộ</span><span style={{ fontSize: 19, fontWeight: 700, color: st.color }}>{st.label}</span></div>
+      {r.scenarios.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{r.scenarios.map((k) => <span key={k} className="pill" style={{ color: st.color }}>{SCENARIO_LABEL[k] ?? k}</span>)}</div>}
+      <span style={{ fontSize: 17, lineHeight: 1.45, color: 'var(--text)' }}>{r.reason}</span>
+    </div>
+  )
+}
+
+const GuardianNote = ({ text }: { text: string }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="tag nb">Người Bảo Hộ</span><span style={{ fontSize: 18, fontWeight: 600, color: 'var(--guardian)' }}>{text}</span></div>
+)
+
+const cap = (w: string) => w[0].toUpperCase() + w.slice(1)
+
+export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; rec: Recorder }) {
+  const x = d.x
+  const [playing, setPlaying] = useState(false)
+  const audio = useRef<HTMLAudioElement | null>(null)
+  const speech = useSpeech()
+  const fileInput = useRef<HTMLInputElement | null>(null)
+  const scannedRef = useRef(a.scanned)
+  scannedRef.current = a.scanned
+  const onQrText = useCallback((text: string) => scannedRef.current(txFromQr(text)), [])
+  const [linkText, setLinkText] = useState('')
+  const splash = useSplash()
+  // Anything that moves Mẹ off the home screen (a demo, an alert, a call) drops a pending splash.
+  useEffect(() => { if (s.me !== 'home') splash.cancel() }, [s.me])
+
+  // Lan's message on the hold screen is also read aloud, in case Mẹ is looking away while on the phone.
+  useEffect(() => { if (s.me === 'hold' && s.lanMsg) speak(x(LAN_NUDGE)) }, [s.me, s.lanMsg])
+
+  const onPickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      a.ask({ kind: 'anh', image: await prepareImage(file) })
+    } catch (err) {
+      a.askError(err instanceof Error ? err.message : 'Không mở được ảnh này.')
+    }
+  }
+
+  useEffect(() => {
+    if (s.me !== 'ai') { audio.current?.pause(); stopSpeaking(); setPlaying(false) }
+    speech.cancel()
+    speech.clearError()
+  }, [s.me])
+
+  // Without a recording (skipped, or no microphone), the same sentence is read by the built-in voice.
+  const togglePlay = () => {
+    if (playing) { audio.current?.pause(); stopSpeaking(); setPlaying(false); return }
+    setPlaying(true)
+    if (rec.url) {
+      const el = new Audio(rec.url)
+      audio.current = el
+      el.onended = () => setPlaying(false)
+      el.play().catch(() => setPlaying(false))
+    } else {
+      speak(x(COMMITMENT), () => setPlaying(false))
+    }
+  }
+
+  const sayPerm = (i: number) => {
+    if (s.say === i) { stopSpeaking(); a.setSay(-1); return }
+    a.setSay(i)
+    speak(x(PERM_LABELS[i]), () => a.setSay(-1))
+  }
+
+  // Without an AI answer (offline fallback) the screen keeps the v3 wording.
+  const askScenarios = s.askAi.r?.scenarios.length ? s.askAi.r.scenarios : ['hua_loi_nhuan', 'du_cai_file']
+  const askPills = askScenarios.map((k) => SCENARIO_LABEL[k] ?? k)
+
+  const readAloud = () => {
+    if (s.readOn) { stopSpeaking(); a.setReadOn(false); return }
+    a.setReadOn(true)
+    const adv = askScenarios.includes('du_cai_file') ? 'Mẹ đừng bấm, đừng cài.' : 'Mẹ đừng chuyển tiền.'
+    speak(x(`Có dấu hiệu lừa đảo. ${s.askAi.r?.reason ?? askPills.join(', ')} ${adv}`), () => a.setReadOn(false))
+  }
+
+  const homeHeader = (
+    <div className="hdr"><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">{displayName(s.honorific, s.userName)}</p>
+      {s.me === 'home' && (
+        <span style={{ alignSelf: 'flex-start', marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--green)', color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 18, fontWeight: 700 }}>
+          <I.ShieldCheck size={18} sw={2.2} />Có Lan bảo vệ</span>
+      )}
+    </div>
+  )
+
+  switch (s.me) {
+    case 'idle':
+      return (<>{homeHeader}
+        <div className="scr">
+          <div className="sp" />
+          <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ" className="mascot-banner" />
+          <div className="card row"><div className="ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Shield size={28} /></div><div><p className="t2">Người Bảo Hộ</p><p className="mu">Chưa bật · chờ lời mời từ con</p></div></div>
+          <div className="sp" />
+        </div></>)
+
+    case 'invite':
+      return (<div className="scr ctr" style={{ paddingTop: 32 }}>
+        <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ cầm khiên chắn lừa đảo" className="mascot-banner" />
+        <p className="t1">{x('Lan muốn bảo vệ Mẹ')}</p>
+        <p className="mu">{x('Có người lừa Mẹ chuyển tiền, Lan sẽ biết ngay.')}</p>
+        <div className="sp" />
+        <button className="btn" onClick={a.agree}>Đồng ý</button>
+        <button className="btn t" onClick={a.later}>Để sau</button>
+      </div>)
+
+    case 'backup':
+      return (<div className="scr" style={{ paddingTop: 40 }}>
+        <p className="t1">Nếu Lan không nghe máy, báo cho ai nữa?</p>
+        <p className="mu">{x('Mẹ chọn một người trong danh bạ. Người này chỉ nhận tin khi Lan không nghe máy.')}</p>
+        {BACKUPS.map((b) => (
+          <button key={b.name} className="tile" style={{ minHeight: 76 }} onClick={() => a.pickBackup(b.name)}>
+            <Avatar ch={b.name.split(' ').pop()![0]} size={48} font={20} />
+            <span>{cap(b.name)}<br /><span className="tile-sub">{b.note}</span></span></button>
+        ))}
+        <div className="sp" />
+        <button className="btn t" onClick={() => a.pickBackup(null)}>Bỏ qua, chỉ báo Lan</button>
+      </div>)
+
+    case 'consent':
+      return (<div className="scr" style={{ paddingTop: 40 }}>
+        <p className="t1">{x('Mẹ cho phép')}</p>
+        <div className="card" style={{ gap: 4, background: 'var(--guardian-soft)', border: 0 }}>
+          <p className="mu" style={{ fontSize: 16 }}>Ai sẽ nhận tin báo</p>
+          <p style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.4 }}>Lan{s.backup ? `, và ${s.backup} khi Lan không nghe máy` : ''}</p>
+        </div>
+        {PERM_LABELS.map((label, i) => (
+          <div key={label} className="card row" style={{ gap: 12, padding: 14 }}>
+            <button aria-label={`Đọc to: ${x(label)}`} onClick={() => sayPerm(i)}
+              style={{ width: 44, height: 44, flex: 'none', borderRadius: 14, border: 0, background: s.say === i ? 'var(--guardian)' : 'var(--guardian-soft)', color: s.say === i ? '#fff' : 'var(--guardian)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <I.Speaker size={20} /></button>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>{x(label)}</span>
+              {s.say === i && <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--guardian)' }}>Đang đọc…</span>}
+            </div>
+            <Switch on={s.t[i]} label={x(label)} onClick={() => a.flipPerm(i)} />
+          </div>
+        ))}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 0' }}><I.Lock size={22} /><span style={{ fontSize: 18, fontWeight: 700 }}>{x('Lan không xem được tiền của Mẹ.')}</span></div>
+        <div className="sp" />
+        <button className="btn" onClick={() => { stopSpeaking(); a.toRules() }}>Tiếp tục</button>
+      </div>)
+
+    case 'rules':
+      return (<div className="scr" style={{ paddingTop: 40 }}>
+        <p className="t1">{x('Quy tắc Mẹ đặt')}</p>
+        <div className="card">
+          <p className="t2" style={{ fontSize: 19 }}>Hạn mức mỗi ngày</p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {LIMITS.map((v) => {
+              const on = s.limit === v
+              return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 52, borderRadius: 16, fontSize: 19, fontWeight: 700, background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CCD5'}` }}>{v} triệu</button>
+            })}
+          </div>
+          <p className="mu" style={{ fontSize: 16 }}>Cộng dồn trong ngày</p>
+        </div>
+        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>Báo khi chuyển cho người lần đầu</span><Switch on={s.first} label="Báo khi chuyển cho người lần đầu" onClick={a.flipFirst} /></div>
+        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>
+        <p className="mu" style={{ fontSize: 17 }}>{x('Mẹ đổi được bất cứ lúc nào.')}</p>
+        <div className="sp" />
+        <button className="btn" onClick={a.toRecord}>Tiếp tục</button>
+      </div>)
+
+    case 'record':
+      return (<div className="scr ctr" style={{ paddingTop: 40 }}>
+        <p className="t1">{x('Ghi lời Mẹ dặn')}</p>
+        <p className="mu">{x('Mẹ bấm micro rồi đọc câu này')}</p>
+        <div className="card" style={{ background: 'var(--guardian-soft)', border: 0 }}><p style={{ fontSize: 20, lineHeight: 1.5 }}>{x(COMMITMENT)}</p></div>
+        <div className="sp" />
+        {rec.status !== 'done' ? (<>
+          <button aria-label={rec.status === 'recording' ? 'Dừng ghi' : 'Ghi âm'} onClick={rec.status === 'recording' ? rec.stop : rec.start}
+            className={`big${rec.status === 'recording' ? ' recording' : ''}`}
+            style={{ width: 120, height: 120, border: 0, background: 'var(--brand)', color: '#fff', boxShadow: '0 0 0 14px var(--brand-soft)' }}>
+            {rec.status === 'recording' ? <I.Stop size={44} /> : <I.Mic size={44} />}</button>
+          <p className="mu">{rec.status === 'recording' ? `Đang ghi · 0:${String(rec.seconds).padStart(2, '0')} · bấm để dừng` : 'Bấm để ghi'}</p>
+          {rec.error && <p className="err">{x(rec.error)}</p>}
+        </>) : (<>
+          <div className="big" style={{ width: 120, height: 120, background: 'var(--green-bg)', color: 'var(--green)' }}><I.Check size={48} /></div>
+          <p className="t2">Đã ghi · 0:{String(rec.seconds).padStart(2, '0')}</p>
+          {rec.url && <audio controls src={rec.url} style={{ width: '100%' }} aria-label={x('Nghe lại lời Mẹ dặn')} />}
+        </>)}
+        <div className="sp" />
+        {rec.status === 'done' ? (<>
+          <button className="btn" onClick={a.finish}>Xong</button>
+          <button className="btn t" onClick={rec.reset}>Ghi lại</button>
+        </>) : rec.status === 'idle' && (<>
+          <button className="btn t" onClick={a.finish}>Bỏ qua, ghi sau</button>
+          <p className="mu" style={{ fontSize: 16 }}>Chưa ghi thì Trợ lý đọc câu dặn này bằng giọng máy.</p>
+        </>)}
+      </div>)
+
+    case 'home':
+      if (splash.view) return splash.view
+      return (<>{homeHeader}
+        <div className="scr home">
+          <div className="sp" />
+          <button className="tile big-tile" onClick={() => splash.open({ title: 'Chuyển tiền', sub: 'Quét mã QR, xem kỹ người nhận trước khi chuyển', icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: '#fff' }}><I.Send size={44} /></span> }, a.toQr)}>
+            <span className="ic" style={{ background: 'var(--brand)', color: '#fff' }}><I.Send size={32} /></span>
+            <span>Chuyển tiền<br /><span className="tile-sub">Quét mã QR để chuyển</span></span></button>
+          <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: 'Gửi ảnh, link hay tin nhắn lạ, Trợ lý xem giúp ngay', icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
+            <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi xem giúp</span></span></button>
+          <button className="tile big-tile" onClick={a.callLan}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
+            <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></button>
+          <div className="sp" />
+          <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
+            <I.ShieldCheck size={30} />
+            <div><p className="t2" style={{ color: 'var(--guardian)' }}>Người Bảo Hộ đang bật</p><p className="mu">{d.histText}</p></div>
+          </div>
+        </div></>)
+
+    case 'qr':
+      return (<>
+        <BackBar title="Quét mã QR" onBack={a.meHome} />
+        <div className="scr">
+          <p className="mu" style={{ textAlign: 'center' }}>Đưa mã QR vào giữa khung</p>
+          <QrScanner onText={onQrText} demoScanning={s.qrScanning} />
+          <div className="sp" />
+          <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>Bản thử: chọn một mã mẫu</p>
+          <button className="tile" style={{ minHeight: 72, fontSize: 19 }} disabled={!!s.demo} onClick={() => a.scanSample('nguoi_la')}>
+            <span className="ic" style={{ width: 46, height: 46, background: 'var(--yellow-bg)', color: 'var(--yellow-text)' }}><I.Exclaim size={22} /></span>
+            <span>Mã người lạ gửi<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Có sẵn số tiền trong mã</span></span></button>
+          <button className="tile" style={{ minHeight: 72, fontSize: 19 }} disabled={!!s.demo} onClick={() => a.scanSample('nguoi_quen')}>
+            <span className="ic" style={{ width: 46, height: 46, background: 'var(--green-bg)', color: 'var(--green)' }}><I.Check size={22} /></span>
+            <span>Mã của cháu Mai<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>{x('Mẹ tự nhập số tiền')}</span></span></button>
+        </div>
+      </>)
+
+    case 'transfer':
+      return (<>
+        <BackBar title="Chuyển tiền" onBack={a.toQr} />
+        <div className="scr">
+          {d.isFlag ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--yellow-bg)', border: '1.5px solid var(--yellow)', borderRadius: 18, padding: '14px 16px' }}>
+              <span className="tag mm" style={{ alignSelf: 'flex-start' }}>MoMo</span>
+              <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--yellow-text)' }}>Tài khoản có dấu hiệu rủi ro</span>
+            </div>
+          ) : (<>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '10px 14px' }}>
+              <span className="tag mm">MoMo</span><span style={{ fontSize: 17, color: 'var(--text-2)' }}>Chưa thấy rủi ro ở người nhận</span></div>
+            {d.cleanTrig && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
+                <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
+                {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
+                {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu · vượt mức Mẹ đặt ${s.limit} triệu`)}</span>}
+              </div>
+            )}
+          </>)}
+          <div className="card row"><Avatar ch={d.rcpInit} size={52} font={20} bg="#F0E9EE" color="var(--text)" /><div><p className="t2" style={{ fontSize: 19 }}>{d.rcpName}</p><p className="mu" style={{ fontSize: 17 }}>{d.rcpAcc}</p></div></div>
+          {s.tx.amountInQr === false ? (
+            <div className="card">
+              <label htmlFor="amount" className="mu" style={{ fontSize: 17 }}>{x('Mẹ nhập số tiền')}</label>
+              <input id="amount" className="amount-input" inputMode="numeric" autoComplete="off" placeholder="0 đ" disabled={!!s.demo}
+                value={s.amountInput ? Number(s.amountInput).toLocaleString('vi-VN') : ''} onChange={(e) => a.setAmount(e.target.value)} />
+              <span style={{ fontSize: 16, color: 'var(--text-2)' }}>Mã QR này không có sẵn số tiền</span>
+            </div>
+          ) : (
+            <div className="card">
+              <p className="mu" style={{ fontSize: 17 }}>Số tiền</p><p style={{ fontSize: 32, fontWeight: 700 }}>{d.amt}</p>
+              <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>{x('Số tiền có sẵn trong mã QR, Mẹ không sửa được')}</span>
+            </div>
+          )}
+          <div className="card"><p className="mu" style={{ fontSize: 17 }}>Lời nhắn</p><p className="t2" style={{ fontSize: 19 }}>{d.note}</p></div>
+          <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
+          <div className="sp" />
+          <div className="actions">
+            <button className={`btn${d.objective ? ' o' : ''}`} onClick={a.send} disabled={s.ai1.st === 'loading' || !!s.demo || d.needAmount}>
+              {s.ai1.st === 'loading' ? x('Mẹ chờ 5 giây nhé, tiền vẫn an toàn') : d.needAmount ? 'Nhập số tiền để tiếp tục' : d.sendLabel}</button>
+          </div>
+        </div>
+      </>)
+
+    case 'ai':
+      return (<>
+        <div className="bar"><img src="/mascot-face.webp" alt="" className="mascot-face" width={48} height={48} /><p className="t2">Trợ lý</p></div>
+        <div className="scr">
+          <div className="card" style={{ background: 'var(--guardian-soft)', border: 0, borderRadius: '22px 22px 22px 6px' }}><p style={{ fontSize: 24, fontWeight: 700 }}>{x('Mẹ ơi, chờ chút nhé. Tiền vẫn an toàn.')}</p></div>
+          <button onClick={togglePlay} aria-pressed={playing}
+            style={{ alignSelf: 'flex-start', minHeight: 48, borderRadius: 999, border: 0, padding: '0 18px 0 8px', background: playing ? 'var(--guardian)' : 'var(--guardian-soft)', color: playing ? '#fff' : 'var(--guardian)', display: 'flex', alignItems: 'center', gap: 10, fontSize: 18, fontWeight: 600 }}>
+            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#fff', color: 'var(--guardian)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><I.Play size={14} /></span>
+            {playing ? x('Đang phát lời Mẹ dặn') : x('Lời Mẹ dặn')}</button>
+          {s.ai2.st === 'loading' ? (
+            <div className="card" style={{ padding: '22px 20px', background: 'var(--guardian-soft)', border: 0 }} aria-live="polite">
+              <p style={{ fontSize: 21, fontWeight: 700, color: 'var(--guardian)' }}>{x('Trợ lý đang xem câu trả lời của Mẹ…')}</p></div>
+          ) : (<>
+            <div className="card" style={{ padding: '22px 20px' }}><p style={{ fontSize: 23, fontWeight: 700, lineHeight: 1.35 }}>{d.qText}</p></div>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button className="yn" onClick={a.yes} disabled={!!s.demo || speech.listening}>Có</button>
+              <button className="yn" onClick={a.no} disabled={!!s.demo || speech.listening}>Không</button>
+            </div>
+            {canListen && (
+              <button className="btn o" style={{ minHeight: 52, fontSize: 19 }} disabled={!!s.demo}
+                onClick={() => (speech.listening ? speech.cancel() : speech.listen(a.answerText))}>
+                <I.Mic size={20} />{speech.listening ? x('Đang nghe… Mẹ nói đi') : 'Hoặc nói câu trả lời'}</button>
+            )}
+            {speech.error && <p className="err">{speech.error}</p>}
+          </>)}
+          {s.spoken.length > 0 && (
+            <p style={{ fontSize: 16, color: 'var(--text-2)' }} aria-live="polite">{x('Mẹ trả lời:')} <b style={{ color: 'var(--text)' }}>{s.spoken[0]}</b></p>
+          )}
+          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--red-bg)', borderRadius: 16, padding: '12px 14px', color: 'var(--red-text)' }}>
+            <span style={{ flex: 'none', marginTop: 1 }}><I.Alert size={22} /></span>
+            <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{x('Nếu có người đang chỉ Mẹ bấm gì, Mẹ dừng lại và gọi Lan.')}</span></div>
+          <div className="sp" />
+          <div className="actions"><button className="btn g" onClick={a.callLan}><I.Phone size={22} />Gọi Lan</button></div>
+        </div>
+      </>)
+
+    case 'ack':
+      return (<div className="scr ctr" style={{ paddingTop: 96 }}>
+        <div className="big" style={{ background: '#F0E9EE', color: 'var(--text-2)' }}><I.Check size={46} /></div>
+        <p className="t1">Đã ghi nhận</p><p className="mu">Giao dịch đi tiếp.</p>
+        {s.t[0] && <div style={{ marginTop: 8 }}><GuardianNote text={d.notifyText} /></div>}
+        <div className="sp" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
+      </div>)
+
+    case 'yellow':
+      return (<div className="scr ctr" style={{ paddingTop: 72 }}>
+        <div className="big" style={{ background: 'var(--yellow-bg)', color: 'var(--yellow-text)' }}><I.Exclaim size={48} /></div>
+        <p className="t1">Nên hỏi Lan trước</p><p className="mu">{d.yellowText}</p>
+        {s.t[0] && <GuardianNote text={d.notifyText} />}
+        <div className="sp" />
+        <button className="btn g" onClick={a.callLan}>Gọi Lan</button>
+        <button className="btn o" onClick={a.meCancel}>Hủy chuyển</button>
+        <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
+        {d.stillLocked && <p className="mu" style={{ fontSize: 16 }}>{x('Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
+      </div>)
+
+    case 'hold':
+      return (<div className="scr ctr" style={{ paddingTop: s.lanMsg ? 28 : 64 }}>
+        {s.lanMsg && (
+          <div role="alert" className="card" style={{ background: 'var(--red)', color: '#fff', border: 0, gap: 6, width: '100%' }}>
+            <p style={{ fontSize: 15, fontWeight: 700, opacity: 0.9 }}>Lời nhắn từ Lan</p>
+            <p style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.35 }}>{x(LAN_NUDGE)}</p>
+          </div>
+        )}
+        <div className="big" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.ShieldPause size={48} /></div>
+        <GuardianNote text="Đang giữ tiền lại" />
+        <p className="t1">{x(HOLD_TITLE)}</p>
+        <p className="mu">{d.holdText} {x(HOLD_END)}</p>
+        {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài MoMo…' : 'Gọi tổng đài MoMo'}</button>}
+        <div className="sp" />
+        <button className="btn g" onClick={a.callLan}>Gọi Lan</button>
+        <button className="btn rr" onClick={a.meCancel}>Hủy chuyển</button>
+      </div>)
+
+    case 'ask':
+      return (<>
+        <BackBar title="Hỏi Trợ lý" onBack={a.meHome} />
+        <div className="scr">
+          <p className="t1">Gửi gì cho Trợ lý?</p>
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={onPickImage} />
+          <button className="tile" onClick={() => fileInput.current?.click()}><span className="ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Camera size={26} /></span>
+            <span>Ảnh chụp<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Chọn ảnh chụp tin nhắn lạ</span></span></button>
+          <button className="tile" onClick={a.toAskLink}><span className="ic" style={{ background: 'var(--brand-bg)', color: 'var(--brand)' }}><I.LinkIc size={26} /></span>
+            <span>Đường link<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Dán link hoặc tin nhắn lạ</span></span></button>
+          <button className="tile" disabled={!canListen}
+            onClick={() => (speech.listening ? speech.cancel() : speech.listen((t) => a.ask({ kind: 'noi', text: t })))}>
+            <span className="ic" style={{ background: speech.listening ? 'var(--red-bg)' : 'var(--yellow-bg)', color: speech.listening ? 'var(--red)' : 'var(--yellow-text)' }}><I.Mic size={26} /></span>
+            <span>{speech.listening ? x('Đang nghe… Mẹ kể đi') : 'Nói cho Trợ lý'}<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>{canListen ? x('Kể tin lạ Mẹ vừa nhận') : 'Trình duyệt này không nghe được giọng nói'}</span></span></button>
+          {(speech.error || s.askAi.st === 'error') && <p className="err">{speech.error ?? x(`${s.askAi.err} Mẹ thử lại nhé.`)}</p>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 15, color: 'var(--text-2)' }}>Bản thử:</span>
+            <button className="seg" onClick={() => a.ask({ kind: 'anhMau' })}>Dùng ảnh mẫu</button>
+            <button className="seg" onClick={() => a.ask({ kind: 'linkMau' })}>Dùng link mẫu</button>
+          </div>
+          <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Ảnh và chữ Mẹ gửi được chuyển cho AI để đọc. Đừng gửi ảnh có mật khẩu, mã OTP hay số tài khoản của Mẹ.')}</p>
+        </div>
+      </>)
+
+    case 'askLink':
+      return (<>
+        <BackBar title="Dán link hoặc tin nhắn" onBack={a.toAsk} />
+        <div className="scr">
+          <label htmlFor="ask-link" className="t2">{x('Mẹ dán đường link hoặc tin nhắn lạ vào đây')}</label>
+          <textarea id="ask-link" value={linkText} onChange={(e) => setLinkText(e.target.value)} rows={6} maxLength={2000}
+            placeholder="Ví dụ: https://… hoặc nội dung tin nhắn"
+            style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CCD5', font: 'inherit', resize: 'vertical' }} />
+          {s.askAi.st === 'error' && <p className="err">{x(`${s.askAi.err} Mẹ thử lại nhé.`)}</p>}
+          <div className="sp" />
+          <button className="btn" disabled={!linkText.trim()} onClick={() => a.ask({ kind: 'link', text: linkText.trim() })}>Gửi cho Trợ lý</button>
+        </div>
+      </>)
+
+    case 'scan':
+      return (<div className="scr ctr" style={{ paddingTop: s.askPreview ? 48 : 110 }} aria-live="polite">
+        {s.askPreview
+          ? <img src={s.askPreview} alt={x('Ảnh Mẹ gửi')} style={{ maxWidth: '80%', maxHeight: 360, borderRadius: 16, border: '1px solid var(--border)' }} />
+          : <img src="/mascot-face.webp" alt="" className="mascot-face" width={120} height={120} style={{ boxShadow: '0 0 0 14px var(--brand-soft)' }} />}
+        <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Trợ lý đang đọc ảnh…' : x('Mẹ chờ 5 giây nhé, Trợ lý đang xem')}</p>
+      </div>)
+
+    case 'askBad':
+      return (<>
+        <BackBar title="Trợ lý" onBack={a.meHome} />
+        <div className="scr">
+          <div style={{ background: 'var(--red-bg)', border: '1.5px solid var(--red)', borderRadius: 22, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--red-text)' }}>Có dấu hiệu lừa đảo</span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{askPills.map((p) => <span key={p} className="pill">{p}</span>)}</div>
+          </div>
+          <p className="t1" style={{ fontSize: 30 }}>{askScenarios.includes('du_cai_file') ? <>Đừng bấm.<br />Đừng cài.</> : <>Đừng chuyển tiền.</>}</p>
+          {s.askAi.r && <p className="mu">{s.askAi.r.reason}</p>}
+          <button className="btn o" onClick={readAloud} aria-pressed={s.readOn} style={{ background: s.readOn ? 'var(--guardian-soft)' : '#fff', color: s.readOn ? 'var(--guardian)' : 'var(--text)' }}><I.Speaker size={22} />{s.readOn ? 'Đang đọc…' : 'Đọc to'}</button>
+          <div className="sp" />
+          <div className="actions">
+            <div style={{ display: 'flex', justifyContent: 'center' }}><GuardianNote text={d.askNotifyText} /></div>
+            <button className="btn g" onClick={a.callLan}>Gọi Lan</button>
+          </div>
+        </div>
+      </>)
+
+    case 'askOk':
+      return (<div className="scr ctr" style={{ paddingTop: 96 }}>
+        <div className="big" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Check size={48} /></div>
+        <p className="t1">Chưa thấy dấu hiệu lừa đảo</p><p className="mu">{s.askAi.r?.reason ?? 'Vẫn đừng cài app lạ nhé.'}</p>
+        <div className="sp" /><button className="btn" onClick={a.meHome}>Về trang chính</button>
+      </div>)
+
+    case 'incoming':
+      return (<div className="dark">
+        <Avatar ch="L" size={120} font={48} ring />
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>{x('đang gọi Mẹ…')}</p>
+        <div className="sp" />
+        <div style={{ display: 'flex', gap: 72 }}>
+          <CallBtn label="Từ chối" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
+          <CallBtn label="Nghe" bg="var(--green)" onClick={a.pickUp}><I.Phone size={30} /></CallBtn>
+        </div>
+      </div>)
+
+    case 'callOut':
+      return (<div className="dark">
+        <Avatar ch="L" size={120} font={48} ring />
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>Đang gọi…</p>
+        <div className="sp" />
+        <CallBtn label="Hủy cuộc gọi" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
+      </div>)
+
+    case 'inCall':
+      return (<div className="dark">
+        <Avatar ch="L" size={120} font={48} />
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
+        <div className="sp" />
+        <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
+      </div>)
+
+    case 'wait':
+      return (<div className="scr ctr" style={{ paddingTop: 120 }}>
+        <Avatar ch="L" size={96} font={38} /><p className="t2" style={{ marginTop: 12 }}>Lan đang xem lại…</p>
+      </div>)
+
+    case 'advice': {
+      const adv = advice(s, d.amtShort)
+      return (<div className="scr ctr" style={{ paddingTop: 72 }}>
+        <Avatar ch="L" size={104} font={42} />
+        <p className="t1">{x(adv.title)}</p><p className="mu">{x(adv.text)}</p>
+        <div className="sp" />
+        <button className="btn" onClick={a.advPrimary} style={{ background: adv.bg }}>{adv.pLabel}</button>
+        {adv.sLabel && <button className="btn t" onClick={a.advSecondary}>{x(adv.sLabel)}</button>}
+      </div>)
+    }
+
+    case 'result': {
+      const res = result(s, d.amtShort)
+      return (<div className="scr ctr" style={{ paddingTop: 96 }}>
+        <div className="big" style={{ background: res.bg, color: res.color }}><I.Check size={48} /></div>
+        <p className="t1">{x(res.title)}</p><p className="mu">{x(res.text)}</p>
+        <div className="sp" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
+      </div>)
+    }
+  }
+}

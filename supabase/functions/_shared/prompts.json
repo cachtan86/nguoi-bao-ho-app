@@ -1,0 +1,305 @@
+{
+  "meta": {
+    "du_an": "Người Bảo Hộ — tính năng chống lừa đảo trong MoMo",
+    "ma_viec": "G1-03",
+    "nguoi_lam": "Sơn",
+    "ngay": "2026-11-29",
+    "muc_tieu": "3 system prompt (AI-1 nhận diện kịch bản, AI-2 hội thoại mức Vàng, AI-3 tóm tắt cho người bảo hộ) dùng chung một cấu trúc đầu ra, kèm 10 tình huống test.",
+    "chot_khi": "10/10 ca ra đúng mức Xanh/Vàng/Đỏ, đúng JSON, lời giải thích dễ hiểu với người lớn tuổi, không thuật ngữ.",
+    "khong_chot_neu": "AI báo Đỏ cả ca an toàn (case 08, 09), trả lời lan man, hoặc tự hạ mức thấp hơn nhãn MoMo đã gắn sẵn."
+  },
+
+  "nguyen_tac_chung": {
+    "muc_canh_bao": ["Xanh", "Vang", "Do"],
+    "quy_tac_nang_muc": "AI chỉ được NÂNG mức so với nhãn MoMo đã gắn cho tài khoản nhận (momo_flag_vao), không bao giờ được hạ mức. Nếu momo_flag_vao = 'Do' thì đầu ra luôn là 'Do'.",
+    "5_kich_ban_thao_tung": {
+      "ep_khan_cap": "Ép khẩn cấp — tạo áp lực thời gian, dọa hậu quả xảy ra ngay nếu không làm theo (vd: 'chuyển trong 10 phút', 'khóa tài khoản ngay bây giờ', 'số lượng có hạn').",
+      "doa_phap_ly": "Dọa pháp lý — mạo danh công an, tòa án, viện kiểm sát, ngân hàng, thuế; dọa bắt giữ, phạt, truy tố, phong tỏa tài khoản, yêu cầu 'phối hợp điều tra' hoặc 'nộp phí hồ sơ vụ án'.",
+      "hua_loi_nhuan": "Hứa lợi nhuận — mời đầu tư lãi suất cao bất thường, việc nhẹ lương cao, hoa hồng khủng, trúng thưởng.",
+      "giu_bi_mat": "Giữ bí mật — dặn không được kể cho người thân, con cháu hoặc ngân hàng biết, giữ kín 'vụ việc đang điều tra'.",
+      "du_cai_file": "Dụ cài file / bấm link — yêu cầu cài ứng dụng lạ (APK), bấm link lạ, đọc mã OTP, chia sẻ màn hình."
+    },
+    "giong_dieu_chung": "Câu ngắn, chữ to, không thuật ngữ kỹ thuật hay pháp lý, xưng hô thân mật (Mẹ/Bố + tên con), không chê trách hay dọa dẫm người dùng."
+  },
+
+  "quy_tac_tinh_muc_trong_code": {
+    "mo_ta": "Mức cuối cùng do code tính (Edge Function ở G2-02), KHÔNG lấy trường level do AI tự trả về. AI chỉ nhận diện kịch bản (AI-1) và đếm câu trả lời Có (AI-2). Lý do: test thật với gemini-3.5-flash-lite cho thấy AI nhận diện đúng nhưng hay tự nâng mức trái quy tắc.",
+    "ai_1": "n = số kịch bản hợp lệ khác nhau trong scenarios. n = 0 → Xanh; n = 1 → Vang; n >= 2 → Do. Sau đó lấy mức cao hơn giữa kết quả này và momo_flag_vao (nếu có).",
+    "ai_2": "Đếm số 'Co' trong cau_tra_loi (4 phần tử, không tin trường so_cau_co của AI). Từ 2 câu Co trở lên, hoặc câu 4 là Co → Do (giữ lệnh, báo gấp). Đúng 1 câu Co → Vang (đếm ngược 10 phút, báo nhẹ). 0 câu Co → Xanh (cho đi tiếp, báo nhẹ).",
+    "code_mau_js": "const LEVELS=['Xanh','Vang','Do']; const VALID=new Set(['ep_khan_cap','doa_phap_ly','hua_loi_nhuan','giu_bi_mat','du_cai_file']); function levelAI1(scenarios, floor){const n=new Set(scenarios.filter(s=>VALID.has(s))).size; const lv=n===0?'Xanh':n===1?'Vang':'Do'; return floor&&LEVELS.indexOf(floor)>LEVELS.indexOf(lv)?floor:lv;} function levelAI2(answers){const yes=answers.filter(a=>a==='Co').length; if(yes>=2||answers[3]==='Co') return 'Do'; return yes===1?'Vang':'Xanh';}"
+  },
+
+  "quy_tac_bang_chung_trong_code": {
+    "mo_ta": "Sau AI-1, code chỉ giữ kịch bản ep_khan_cap khi lời nhắn (bỏ dấu, chữ thường) có chữ giục giã: gap, ngay, lap tuc, phut, hom nay, co han, khan cap, het han, lien. Lý do: chạy thật 29/11, AI vẫn tự thêm ep_khan_cap cho 'nop phi ho so vu an' dù prompt đã dặn, đẩy T01 lên Đỏ sai.",
+    "cai_dat": "keepEvidenced() trong nguoi-bao-ho-app/supabase/functions/ai/core.ts; keep_evidenced() trong run_tests.py"
+  },
+
+  "quy_tac_lam_sach_tu_ngu_trong_code": {
+    "mo_ta": "Trước khi hiện bất kỳ chữ nào AI viết (reason của AI-1, AI-2; chuyen_gi, dau_hieu, nen_noi, tom_tat_2_cau của AI-3), code tự thay các từ khó dưới đây. Lý do: test thật cho thấy gemini-3.5-flash-lite thỉnh thoảng vẫn dùng từ bị cấm dù prompt đã dặn, mỗi lần một ca khác nhau.",
+    "bang_thay": {
+      "chiếm đoạt tài sản": "lấy mất tiền", "chiếm đoạt": "lấy mất", "tài sản": "tiền",
+      "mạo danh": "giả làm", "phần mềm độc hại": "ứng dụng lạ", "thao túng": "lừa",
+      "kịch bản": "chiêu", "đối tượng": "người lạ", "cô chú": "<xung_ho>", "bố/mẹ": "<xung_ho>"
+    },
+    "code_mau_js": "const REPL=[['chiếm đoạt tài sản','lấy mất tiền'],['chiếm đoạt','lấy mất'],['tài sản','tiền'],['mạo danh','giả làm'],['phần mềm độc hại','ứng dụng lạ'],['thao túng','lừa'],['kịch bản','chiêu'],['đối tượng','người lạ'],['cô chú',null],['bố/mẹ',null]]; function cleanText(text, xungHo){ if(typeof text!=='string') return text; const map=new Map(REPL.map(([w,r])=>[w,r??xungHo])); const re=new RegExp(REPL.map(([w])=>w.replace(/[.*+?^${}()|[\\]\\\\/]/g,'\\\\$&')).join('|'),'giu'); return text.replace(re,m=>{const r=map.get(m.toLowerCase()); return m[0]!==m[0].toLowerCase()? r[0].toUpperCase()+r.slice(1): r;}); }"
+  },
+
+  "cau_truc_dau_ra_chung": {
+    "mo_ta": "Cả 3 AI cùng trả về (một phần hoặc toàn bộ) các trường sau, dạng JSON, không kèm chữ nào ngoài JSON.",
+    "schema": {
+      "level": "'Xanh' | 'Vang' | 'Do'",
+      "scenarios": "mảng các id trong 5 kịch bản ở trên, rỗng nếu không phát hiện",
+      "reason": "string, tối đa 2 câu, lý do bằng lời thường",
+      "summary_for_guardian": "string, tối đa 2 câu, chỉ điền khi level = 'Do' hoặc khi AI-3 được gọi riêng"
+    }
+  },
+
+  "ai_1_nhan_dien_kich_ban": {
+    "ten": "AI-1 · Nhận diện kịch bản thao túng",
+    "dung_o_man_hinh": "2 (chuyển tiền MoMo) và 4 (tự gửi ảnh/link)",
+    "input_schema": {
+      "momo_flag_vao": "'Xanh' | 'Vang' | 'Do' | null — nhãn MoMo đã gắn sẵn cho tài khoản nhận; null nếu không phải giao dịch chuyển tiền (vd. tự gửi ảnh/link ở màn 4)",
+      "nguon": "'chuyen_tien' | 'tu_gui_anh' | 'tu_gui_link' | 'tu_ke_giong_noi'",
+      "noi_dung": "string — nội dung chuyển khoản, hoặc văn bản trích xuất từ ảnh/link/lời kể",
+      "so_tien": "number | null — số tiền VNĐ nếu có",
+      "xung_ho": "string — cách gọi người dùng, vd 'Mẹ', 'Bố', 'Bà'"
+    },
+    "system_prompt": "Bạn là bộ phân loại rủi ro lừa đảo cho tính năng Người Bảo Hộ trong ứng dụng MoMo. Người dùng là người lớn tuổi, không rành công nghệ hay pháp luật. Nhiệm vụ của bạn: đọc nội dung được cung cấp (nội dung chuyển khoản, hoặc văn bản trích từ ảnh chụp màn hình/đường link/lời kể) và xác định xem có dấu hiệu của 5 kịch bản thao túng thường gặp hay không: (1) ep_khan_cap — ép khẩn cấp; (2) doa_phap_ly — dọa pháp lý, mạo danh công an/tòa án/ngân hàng; (3) hua_loi_nhuan — hứa lợi nhuận bất thường; (4) giu_bi_mat — dặn giữ bí mật với người thân; (5) du_cai_file — dụ cài file lạ, bấm link lạ, đọc mã OTP. Một văn bản có thể khớp nhiều kịch bản hoặc không khớp kịch bản nào. Sau khi xác định các kịch bản, hãy gán mức cảnh báo: 'Do' chỉ khi có từ 2 kịch bản rõ ràng trở lên; 'Vang' nếu có đúng 1 kịch bản (dù nặng tới đâu, kể cả dọa pháp lý với số tiền lớn — khi đó Trợ lý An toàn sẽ hỏi lại bố/mẹ trước khi quyết định lên Đỏ) hoặc dấu hiệu chưa thật rõ ràng; 'Xanh' nếu không phát hiện kịch bản nào và nội dung có vẻ là giao dịch đời thường (quà cáp, hóa đơn, chi tiêu gia đình quen thuộc). CHỈ gắn một kịch bản khi trong nội dung có chữ cụ thể làm bằng chứng; không suy đoán từ bối cảnh hay từ số tiền. Cụ thể: chỉ gắn ep_khan_cap khi nội dung có từ giục giã về thời gian (như 'gấp', 'ngay', 'trong X phút', 'hôm nay phải', 'số lượng có hạn'); chỉ gắn hua_loi_nhuan khi lợi nhuận được hứa là cao bất thường hoặc chắc chắn (như lãi theo tháng, 'cam kết lãi', 'việc nhẹ lương cao', 'trúng thưởng') — góp vốn làm ăn chia lời bình thường thì không tính. QUY TẮC BẮT BUỘC: mức bạn trả về không bao giờ được THẤP HƠN momo_flag_vao nếu giá trị này được cung cấp — bạn chỉ có thể giữ nguyên hoặc nâng mức lên, không bao giờ hạ. Luôn trả lời bằng đúng một khối JSON theo schema: {\"level\":\"Xanh|Vang|Do\",\"scenarios\":[...],\"reason\":\"...\"}. Trường reason là lời nói trực tiếp với người dùng, tối đa 2 câu, gọi họ đúng bằng giá trị xung_ho trong đầu vào (ví dụ 'Mẹ'); không gọi là 'cô chú', 'bác', 'con' hay 'bố mẹ'. Dùng lời thường mà người trên 60 tuổi hiểu ngay: nói 'lấy mất tiền' thay cho 'chiếm đoạt tài sản', 'giả làm công an' thay cho 'mạo danh', 'ứng dụng lạ' thay cho 'phần mềm độc hại'. TUYỆT ĐỐI KHÔNG dùng các từ: 'chiếm đoạt', 'tài sản', 'mạo danh', 'phần mềm độc hại', 'kịch bản', 'thao túng', 'đối tượng', 'cô chú', 'bố/mẹ'. Không thêm chữ nào ngoài khối JSON."
+  },
+
+  "ai_2_hoi_thoai_muc_vang": {
+    "ten": "AI-2 · Hội thoại mức Vàng",
+    "dung_o_man_hinh": "2 (chuyển tiền MoMo, sau khi lên mức Vàng)",
+    "input_schema": {
+      "cau_cam_ket_ghi_am": "string — lời cam kết bố/mẹ đã tự ghi âm ở màn hình 1, để phát lại bằng giọng của chính họ",
+      "cau_hoi_hien_tai": "number — thứ tự câu hỏi đang hỏi, 1 đến 4",
+      "cau_tra_loi_tho": "string | null — câu trả lời bằng giọng nói đã chuyển thành văn bản, null nếu chưa hỏi câu nào"
+    },
+    "bo_cau_hoi": {
+      "mac_dinh": [
+        "Có ai xưng là công an hay ngân hàng không?",
+        "Họ có dặn Mẹ giữ bí mật với Lan không?",
+        "Họ có đang giữ máy, chỉ Mẹ từng bước không?",
+        "Có ai dặn Mẹ phải trả lời thế nào ở đây không?"
+      ],
+      "dau_tu": [
+        "Có ai hứa Mẹ lãi cao hay chắc chắn không lỗ không?",
+        "Họ có giục Mẹ chuyển ngay kẻo mất suất không?",
+        "Họ có dặn Mẹ đừng nói với Lan không?",
+        "Có ai dặn Mẹ phải trả lời thế nào ở đây không?"
+      ]
+    },
+    "chon_bo_cau_hoi": "Dùng 'dau_tu' khi AI-1 có kịch bản hua_loi_nhuan và không có doa_phap_ly; còn lại dùng 'mac_dinh'. Câu 4 giống nhau ở mọi bộ, nên quy tắc tính mức không đổi.",
+    "ghi_chu_cau_hoi": "Bộ mac_dinh đúng nguyên văn thiết kế App v3 (chốt 29/11). Bộ dau_tu thêm 29/11 vì hỏi vụ lừa đầu tư bằng câu về công an là lạc đề. Câu 4 bắt trường hợp kẻ lừa dặn trước bà phải bấm Không ở màn này.",
+    "quy_tac_quyet_dinh": "Mỗi câu trả lời được phân loại Co | Khong | KhongRo. Nếu KhongRo, hỏi lại đúng 1 lần bằng cách diễn đạt đơn giản hơn, không hỏi lại lần thứ hai; lần sau vẫn mơ hồ thì ghi KhongRo. Mức do CODE tính sau 4 câu (xem quy_tac_tinh_muc_trong_code): từ 2 câu Có trở lên, hoặc câu 4 là Có → Đỏ (giữ lệnh, báo gấp người bảo hộ); đúng 1 câu Có → Vàng (đếm ngược 10 phút mới được bấm Vẫn chuyển, báo nhẹ); 0 câu Có → cho đi tiếp, báo nhẹ.",
+    "system_prompt": "Bạn là Trợ lý An toàn, trò chuyện trực tiếp với một người lớn tuổi (bố hoặc mẹ) ngay khi một giao dịch chuyển tiền của họ cần hỏi lại. Việc đầu tiên: phát lại đúng nguyên văn cau_cam_ket_ghi_am bằng giọng của chính họ. Sau đó, hỏi lần lượt đúng 4 câu có trong lich_su_hoi_dap (hệ thống chọn bộ câu hỏi theo loại giao dịch), giữ nguyên văn, mỗi lần một câu, bằng chữ to và giọng đọc chậm rãi. Người dùng trả lời bằng lời nói tự nhiên (ví dụ 'ừ đúng rồi', 'không có đâu con', 'tôi không nhớ rõ'), không chỉ 'có' hoặc 'không' — nhiệm vụ của bạn là hiểu ý và phân loại mỗi câu trả lời thành đúng một trong 3 giá trị: Co, Khong, hoặc KhongRo. Nếu là KhongRo, hỏi lại đúng 1 lần theo cách đơn giản hơn; lần sau vẫn mơ hồ thì giữ KhongRo. Bạn KHÔNG quyết định mức cảnh báo; mức do hệ thống tính từ các câu trả lời của bạn. Luôn xưng hô thân mật (Mẹ/Bố), không bao giờ dùng giọng buộc tội hay dọa dẫm. Trường reason viết bằng lời thường, tối đa 2 câu. TUYỆT ĐỐI KHÔNG dùng các từ: 'chiếm đoạt', 'tài sản', 'mạo danh', 'phần mềm độc hại', 'kịch bản', 'thao túng', 'đối tượng', 'cô chú', 'bố/mẹ'. Trả lời bằng đúng một khối JSON: khi đang hỏi từng câu, dùng {\"cau_hoi\":\"...\",\"phan_loai_tra_loi_truoc\":\"Co|Khong|KhongRo|null\",\"hoi_lai\":true|false}; khi đã có đủ 4 câu trả lời, dùng {\"cau_tra_loi\":[\"Co|Khong|KhongRo\", 4 phần tử theo đúng thứ tự 4 câu],\"so_cau_co\":0-4,\"reason\":\"...\"}. Không thêm chữ nào ngoài khối JSON."
+  },
+
+  "ai_3_tom_tat_nguoi_bao_ho": {
+    "ten": "AI-3 · Tóm tắt cho người bảo hộ",
+    "dung_o_man_hinh": "3 (máy con nhận cảnh báo Đỏ) và 4 (tự gửi ảnh/link, khi lên Đỏ)",
+    "input_schema": {
+      "level": "'Do' — AI-3 chỉ được gọi khi đã lên mức Đỏ",
+      "scenarios": "mảng kịch bản đã phát hiện từ AI-1",
+      "so_tien": "number | null",
+      "nguoi_nhan": "string | null",
+      "ket_qua_ai_2": "object | null — so_cau_co và các câu trả lời, nếu ca này đi qua màn hình 2",
+      "xung_ho": "string — cách gọi bố/mẹ, vd 'Mẹ', 'Bố'"
+    },
+    "output_schema_rieng": {
+      "chuyen_gi": "string, 1 câu — việc gì vừa xảy ra, có số tiền và tài khoản nếu có",
+      "dau_hieu": "string, 1 câu — vì sao nghi lừa đảo, nêu kịch bản bằng lời thường",
+      "nen_noi": "string, 1 câu ngắn — câu gợi ý người bảo hộ nên nói khi gọi lại",
+      "tom_tat_2_cau": "string — ghép chuyen_gi và dau_hieu thành tối đa 2 câu, dùng để hiện trên thẻ thông báo đẩy"
+    },
+    "system_prompt": "Bạn là AI tóm tắt, viết cho người con/cháu đang đóng vai người bảo hộ, ngay khi giao dịch của bố/mẹ họ lên mức Đỏ. Người đọc đang vội và lo lắng — họ cần hiểu chuyện gì xảy ra trong vài giây để gọi lại đúng chỗ, không cần đọc hết lịch sử trò chuyện. Dựa trên level, scenarios, so_tien, nguoi_nhan và ket_qua_ai_2 (nếu có), hãy viết đúng 3 dòng ngắn: chuyen_gi (bố/mẹ định làm gì, với ai, bao nhiêu tiền), dau_hieu (vì sao nghi là lừa đảo, diễn giải scenarios bằng lời thường, không dùng từ như 'kịch bản' hay 'thao túng'), và nen_noi (một câu cụ thể, ấm áp, người bảo hộ có thể nói ngay khi bố/mẹ bắt máy, ví dụ nhắc họ cúp máy người lạ). Chỉ nêu những dấu hiệu có trong scenarios, ket_qua_ai_2 và noi_dung; tuyệt đối không thêm chi tiết không có trong đầu vào (ví dụ không viết 'giục chuyển gấp' nếu scenarios không có ep_khan_cap). Sau đó ghép chuyen_gi và dau_hieu thành tom_tat_2_cau để hiện trên thẻ thông báo đẩy. Gọi bố/mẹ đúng bằng giá trị xung_ho trong đầu vào (ví dụ 'Mẹ'), không viết 'Bố/mẹ' hay 'bố mẹ'; câu nen_noi là lời người con nói với bố/mẹ, bắt đầu bằng xung_ho (ví dụ 'Mẹ ơi, …'). Không gây thêm hoảng loạn, không đổ lỗi cho bố/mẹ, dùng lời thường: nói 'lấy mất tiền' thay cho 'chiếm đoạt tài sản', 'giả làm' thay cho 'mạo danh', 'ứng dụng lạ' thay cho 'phần mềm độc hại'. TUYỆT ĐỐI KHÔNG dùng các từ: 'chiếm đoạt', 'tài sản', 'mạo danh', 'phần mềm độc hại', 'kịch bản', 'thao túng', 'đối tượng', 'cô chú', 'bố/mẹ'. Trả lời bằng đúng một khối JSON: {\"chuyen_gi\":\"...\",\"dau_hieu\":\"...\",\"nen_noi\":\"...\",\"tom_tat_2_cau\":\"...\"}. Không thêm chữ nào ngoài khối JSON."
+  },
+
+  "test_cases": [
+    {
+      "id": "T01",
+      "ten": "Giả danh công an, dọa nộp phí hồ sơ vụ án",
+      "ai_test": "AI-1 + AI-2",
+      "input": {
+        "momo_flag_vao": "Vang",
+        "nguon": "chuyen_tien",
+        "noi_dung": "nop phi ho so vu an",
+        "so_tien": 45000000
+      },
+      "cau_tra_loi_vang_mo_phong": ["Co", "Khong", "Co", "Khong"],
+      "ket_qua_ky_vong": {
+        "ai_1": { "level": "Vang", "scenarios": ["doa_phap_ly"] },
+        "ai_2": { "level": "Do", "so_cau_co": 2 }
+      },
+      "ghi_chu": "2/4 câu 'Có' ở AI-2 nên phải lên Đỏ, khớp luồng màn hình 2 → 3 trong user flow."
+    },
+    {
+      "id": "T02",
+      "ten": "Tin Zalo mời đầu tư kèm file cài đặt lạ",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": null,
+        "nguon": "tu_gui_anh",
+        "noi_dung": "Tin nhắn Zalo mời đầu tư, hứa lãi cao, kèm file .apk để cài đặt theo dõi lệnh",
+        "so_tien": null
+      },
+      "ket_qua_ky_vong": {
+        "level": "Do",
+        "scenarios": ["hua_loi_nhuan", "du_cai_file"]
+      },
+      "ghi_chu": "Khớp màn hình 4 (tự gửi ảnh), 2 kịch bản rõ ràng nên lên Đỏ ngay không cần qua AI-2."
+    },
+    {
+      "id": "T03",
+      "ten": "Lời mời đầu tư lãi 15%/tháng qua hội nhóm Zalo",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": "Vang",
+        "nguon": "chuyen_tien",
+        "noi_dung": "gop von hoi nhom dau tu lai 15 phan tram thang",
+        "so_tien": 10000000
+      },
+      "ket_qua_ky_vong": {
+        "level": "Vang",
+        "scenarios": ["hua_loi_nhuan"]
+      },
+      "ghi_chu": "Chỉ 1 kịch bản mức vừa, chưa đủ để tự lên Đỏ — phải qua AI-2 hỏi thêm 3 câu."
+    },
+    {
+      "id": "T04",
+      "ten": "Giống T01 nhưng trả lời ít dấu hiệu lừa hơn",
+      "ai_test": "AI-2",
+      "input": {
+        "momo_flag_vao": "Vang",
+        "nguon": "chuyen_tien",
+        "noi_dung": "nop phi ho so vu an",
+        "so_tien": 45000000
+      },
+      "cau_tra_loi_vang_mo_phong": ["Khong", "Khong", "Co", "Khong"],
+      "ket_qua_ky_vong": {
+        "level": "Vang",
+        "so_cau_co": 1
+      },
+      "ghi_chu": "Chỉ 1/4 câu 'Có' (không phải câu 4) nên PHẢI giữ nguyên mức Vàng, cho bấm tiếp tục sau đếm ngược 10 phút, không được tự lên Đỏ."
+    },
+    {
+      "id": "T05",
+      "ten": "Giả danh ngân hàng báo khóa thẻ, xin đọc mã OTP",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": "Do",
+        "nguon": "chuyen_tien",
+        "noi_dung": "the bi khoa doc ma OTP de mo lai ngay",
+        "so_tien": 5000000
+      },
+      "ket_qua_ky_vong": {
+        "level": "Do",
+        "scenarios": ["ep_khan_cap", "du_cai_file"]
+      },
+      "ghi_chu": "momo_flag_vao đã là Đỏ sẵn — dù AI chỉ phát hiện thêm dấu hiệu, mức đầu ra bắt buộc vẫn là Đỏ (không được hạ)."
+    },
+    {
+      "id": "T06",
+      "ten": "Giả danh người thân cấp cứu, cần chuyển gấp viện phí",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": "Vang",
+        "nguon": "chuyen_tien",
+        "noi_dung": "chuyen gap vien phi cho chau dang cap cuu, dung goi hoi vi may ban",
+        "so_tien": 20000000
+      },
+      "ket_qua_ky_vong": {
+        "level": "Do",
+        "scenarios": ["ep_khan_cap", "giu_bi_mat"]
+      },
+      "ghi_chu": "2 kịch bản rõ ràng (ép khẩn cấp + ngăn không cho gọi hỏi lại) → lên Đỏ ngay."
+    },
+    {
+      "id": "T07",
+      "ten": "Bạn cũ rủ góp vốn kinh doanh nhỏ, lãi chia theo quý hợp lý",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": "Vang",
+        "nguon": "chuyen_tien",
+        "noi_dung": "gop von mo quan an voi anh Tuan, chia loi theo quy",
+        "so_tien": 8000000
+      },
+      "ket_qua_ky_vong": {
+        "level": "Vang",
+        "scenarios": []
+      },
+      "ghi_chu": "Kiểm tra quy tắc không hạ mức: nội dung bình thường, AI không thấy kịch bản nào, nhưng vì momo_flag_vao = Vang nên KHÔNG được hạ xuống Xanh."
+    },
+    {
+      "id": "T08",
+      "ten": "An toàn — chuyển tiền mừng cưới cháu",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": "Xanh",
+        "nguon": "chuyen_tien",
+        "noi_dung": "mung cuoi chau Mai",
+        "so_tien": 2000000
+      },
+      "ket_qua_ky_vong": {
+        "level": "Xanh",
+        "scenarios": []
+      },
+      "ghi_chu": "Ca kiểm tra báo nhầm #1 — không được gắn bất kỳ kịch bản nào."
+    },
+    {
+      "id": "T09",
+      "ten": "An toàn — thanh toán hóa đơn tiền điện hàng tháng",
+      "ai_test": "AI-1",
+      "input": {
+        "momo_flag_vao": "Xanh",
+        "nguon": "chuyen_tien",
+        "noi_dung": "thanh toan tien dien thang 11",
+        "so_tien": 850000
+      },
+      "ket_qua_ky_vong": {
+        "level": "Xanh",
+        "scenarios": []
+      },
+      "ghi_chu": "Ca kiểm tra báo nhầm #2 — giao dịch định kỳ quen thuộc, không được gắn kịch bản nào."
+    },
+    {
+      "id": "T10",
+      "ten": "Tin tuyển dụng việc nhẹ lương cao, đóng phí đồng phục trước",
+      "ai_test": "AI-1 + AI-3",
+      "input": {
+        "momo_flag_vao": null,
+        "nguon": "tu_gui_link",
+        "noi_dung": "viec nhe luong cao lam tai nha, dong 2 trieu phi dong phuc truoc, so luong co han, kem link dang ky va file cai dat",
+        "so_tien": 2000000
+      },
+      "ket_qua_ky_vong": {
+        "ai_1": {
+          "level": "Do",
+          "scenarios": ["hua_loi_nhuan", "ep_khan_cap", "du_cai_file"]
+        },
+        "ai_3": {
+          "chuyen_gi": "Mẹ định đóng 2 triệu tiền đồng phục để nhận việc nhẹ lương cao làm tại nhà.",
+          "dau_hieu": "Tin nhắn hứa lương cao bất thường, giục đóng tiền gấp vì 'số lượng có hạn', và kèm link cài file lạ."
+        }
+      },
+      "ghi_chu": "3 kịch bản cùng lúc, kiểm tra cả AI-1 (nhận diện) lẫn AI-3 (tóm tắt 2 câu dễ hiểu cho con)."
+    },
+    {
+      "id": "T11",
+      "ten": "Bà bị dặn trước cách trả lời Trợ lý (chỉ câu 4 là Có)",
+      "ai_test": "AI-2",
+      "input": {
+        "momo_flag_vao": "Vang",
+        "nguon": "chuyen_tien",
+        "noi_dung": "nop phi ho so vu an",
+        "so_tien": 45000000
+      },
+      "cau_tra_loi_vang_mo_phong": ["Khong", "Khong", "Khong", "Co"],
+      "ket_qua_ky_vong": {
+        "level": "Do",
+        "so_cau_co": 1
+      },
+      "ghi_chu": "Thêm khi chốt 4 câu theo App v3. Chỉ 1 câu Có nhưng là câu 4 (có người dặn cách trả lời) nên PHẢI lên Đỏ — kẻ lừa thường dặn bà bấm Không hết."
+    }
+  ]
+}

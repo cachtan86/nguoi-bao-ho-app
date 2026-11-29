@@ -1,0 +1,8 @@
+# Vercel only builds the web app. Never upload keys or the Supabase backend code.
+# supabase/functions/_shared/prompts.json does get uploaded: the app reads its questions from it.
+**/.env
+**/.env.*
+supabase/.temp
+supabase/functions/ai
+node_modules
+dist
