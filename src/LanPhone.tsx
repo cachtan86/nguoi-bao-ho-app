@@ -144,7 +144,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           {/* If the scammer keeps Mẹ on the line, a call cannot get through: put the words on her hold screen instead. */}
           {s.me === 'hold' && (s.lanMsg
             ? <p className="mu" style={{ textAlign: 'center', fontSize: 17, color: 'var(--green)', fontWeight: 700 }} aria-live="polite">Đã hiện và đọc to trên máy Mẹ</p>
-            : <button className="btn o" onClick={a.lanNudge} style={{ minHeight: 56 }}>Nhắn lên màn hình Mẹ: “Mẹ cúp máy người lạ đi”</button>)}
+            : <button className="btn o" onClick={a.lanNudge} style={{ minHeight: 56 }}>Nhắn chữ lên màn hình Mẹ</button>)}
         </div>
       </>)
 
