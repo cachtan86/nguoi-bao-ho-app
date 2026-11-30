@@ -164,7 +164,8 @@ export function derive(s: State) {
   const isFlag = s.tx.momoFlag
   const isSplit = s.tx.id === TX_CLEAN.id
   const firstOn = isSplit && s.first
-  const overOn = isSplit && TODAY_SENT > s.limit
+  // limit 0 (box emptied) means no daily limit.
+  const overOn = isSplit && s.limit > 0 && TODAY_SENT > s.limit
   const cleanTrig = firstOn || overOn
   const ai1Level = s.ai1.st === 'done' ? s.ai1.r!.level : null
   const objective = isFlag || cleanTrig || ai1Level === 'Vang' || ai1Level === 'Do'
@@ -610,6 +611,8 @@ export function useDemo() {
     setSay: (i: number) => upd({ say: i }),
     toRules: () => upd({ me: 'rules', say: -1 }),
     pickLimit: (limit: number) => upd({ limit }),
+    // Typed limit in đồng (stored in triệu like the suggestions); empty means no limit.
+    setLimitVnd: (digits: string) => upd({ limit: Number(digits.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11) || 0) / 1_000_000 }),
     flipFirst: () => upd((p) => ({ first: !p.first })),
     flipHold: () => upd((p) => ({ hold: !p.hold })),
     toRecord: () => upd({ me: 'record' }),

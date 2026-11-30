@@ -3,7 +3,7 @@ import * as I from './icons'
 import { BACKUPS, LIMITS, PERM_LABELS, displayName, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
 import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
-import { SCENARIO_LABEL, vndWords } from './scenarios'
+import { SCENARIO_LABEL, shortVnd, vndWords } from './scenarios'
 import { Face } from './Faces'
 import { ChibiHero, ChibiRun } from './Splash'
 import { canListen, useSpeech } from './useSpeech'
@@ -245,16 +245,23 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Quy tắc Mẹ đặt')}</p>
         <div className="card">
-          <p className="t2" style={{ fontSize: 19 }}>Hạn mức mỗi ngày</p>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <label htmlFor="limit" className="t2" style={{ fontSize: 19 }}>Hạn mức mỗi ngày</label>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, borderBottom: '2px solid var(--brand)' }}>
+            <input id="limit" className="amount-input" style={{ borderBottom: 0, minWidth: 0, fontSize: 28 }} inputMode="numeric" autoComplete="off" placeholder="0"
+              value={s.limit > 0 ? Math.round(s.limit * 1_000_000).toLocaleString('vi-VN') : ''} onChange={(e) => a.setLimitVnd(e.target.value)} />
+            <span style={{ fontSize: 28, fontWeight: 700 }} aria-hidden="true">đ</span>
+          </div>
+          <span className="amount-words" aria-live="polite">{s.limit > 0 ? vndWords(Math.round(s.limit * 1_000_000)) : 'Không giới hạn'}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="mu" style={{ fontSize: 16, flex: 'none' }}>Gợi ý</span>
             {LIMITS.map((v) => {
               const on = s.limit === v
-              return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 52, borderRadius: 16, fontSize: 19, fontWeight: 700, background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CCD5'}` }}>{v} triệu</button>
+              return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 44, borderRadius: 999, fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CCD5'}` }}>{v} triệu</button>
             })}
           </div>
         </div>
-        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>Báo khi chuyển cho người lần đầu</span><Switch on={s.first} label="Báo khi chuyển cho người lần đầu" onClick={a.flipFirst} /></div>
-        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>
+        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Báo Lan lần đầu</span><Switch on={s.first} label="Báo Lan khi chuyển cho người lần đầu" onClick={a.flipFirst} /></div>
+        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Giữ lại chờ Lan</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>
         <div className="sp" />
         <button className="btn" onClick={a.toRecord}>Tiếp tục</button>
       </div>)
@@ -384,7 +391,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
               <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
               {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
-              {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu · vượt mức Mẹ đặt ${s.limit} triệu`)}</span>}
+              {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu · vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
             </div>
           )}
           <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
