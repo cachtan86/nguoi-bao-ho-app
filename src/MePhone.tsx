@@ -5,7 +5,7 @@ import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
 import { SCENARIO_LABEL, vndWords } from './scenarios'
 import { Face } from './Faces'
-import { ChibiRun } from './Splash'
+import { ChibiHero, ChibiRun } from './Splash'
 import { canListen, useSpeech } from './useSpeech'
 import { prepareImage } from './image'
 import { QrScanner } from './QrScanner'
@@ -416,7 +416,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'yellow':
       return (<div className="scr ctr" style={{ paddingTop: 72 }}>
-        <div className="big" style={{ background: 'var(--yellow-bg)', color: 'var(--yellow-text)' }}><I.Exclaim size={48} /></div>
+        <ChibiHero />
         <p className="t1">Nên hỏi Lan trước</p><p className="mu">{d.yellowText}</p>
         {s.t[0] && <GuardianNote text={d.notifyText} />}
         <div className="sp" />
@@ -427,14 +427,14 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       </div>)
 
     case 'hold':
-      return (<div className="scr ctr" style={{ paddingTop: s.lanMsg ? 28 : 64 }}>
+      return (<div className="scr ctr" style={{ paddingTop: s.lanMsg ? 20 : 40 }}>
         {s.lanMsg && (
           <div role="alert" className="card" style={{ background: 'var(--red)', color: '#fff', border: 0, gap: 6, width: '100%' }}>
             <p style={{ fontSize: 15, fontWeight: 700, opacity: 0.9 }}>Lời nhắn từ Lan</p>
             <p style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.35 }}>{x(LAN_NUDGE)}</p>
           </div>
         )}
-        <div className="big" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.ShieldPause size={48} /></div>
+        <ChibiHero size={s.lanMsg ? 130 : 170} />
         <GuardianNote text="Đang giữ tiền lại" />
         <p className="t1">{x(HOLD_TITLE)}</p>
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>
@@ -512,7 +512,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'askOk':
       return (<div className="scr ctr" style={{ paddingTop: 96 }}>
-        <div className="big" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Check size={48} /></div>
+        <ChibiHero pose="bay" />
         <p className="t1">Chưa thấy dấu hiệu lừa đảo</p><p className="mu">{s.askAi.r?.reason ?? 'Vẫn đừng cài app lạ nhé.'}</p>
         <div className="sp" /><button className="btn" onClick={a.meHome}>Về trang chính</button>
       </div>)
@@ -564,7 +564,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'result': {
       const res = result(s, d.amtShort)
       return (<div className="scr ctr" style={{ paddingTop: 96 }}>
-        <div className="big" style={{ background: res.bg, color: res.color }}><I.Check size={48} /></div>
+        {s.res === 'sentWarn'
+          ? <div className="big" style={{ background: res.bg, color: res.color }}><I.Check size={48} /></div>
+          : <ChibiHero pose="bay" />}
         <p className="t1">{x(res.title)}</p><p className="mu">{x(res.text)}</p>
         <div className="sp" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
       </div>)

@@ -3,6 +3,7 @@ import * as I from './icons'
 import { reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
 import { CallAction, CallBtn } from './MePhone'
 import { Face } from './Faces'
+import { ChibiHero } from './Splash'
 
 // Mẹ's photo everywhere on Lan's phone (AI-made portrait, see Faces.tsx).
 const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean }) => <Face who="Mẹ" size={size} ring={ring} />
@@ -115,7 +116,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
       return (<><Header />
         <div className="scr">
           <div className="card ctr" style={{ padding: '28px 20px', gap: 12 }}>
-            <div className="big" style={{ width: 96, height: 96, background: 'var(--green-bg)', color: 'var(--green)' }}><I.ShieldCheck size={44} /></div>
+            <ChibiHero size={130} />
             <p className="t2" style={{ fontSize: 22 }}>Mẹ đang an toàn</p>
             <p className="mu">{d.histText}</p>
           </div>
@@ -211,7 +212,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
 
     case 'done':
       return (<div className="scr ctr" style={{ paddingTop: 96 }}>
-        <div className="big" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Check size={48} /></div>
+        <ChibiHero pose="bay" />
         <p className="t1">{d.doneTitle}</p><p className="mu">{d.doneText}</p>
         <div className="sp" />
         {s.blockedList.length > 0 && <button className="btn o" onClick={a.toBlocked}><I.Ban size={20} />Xem người Mẹ đã chặn</button>}

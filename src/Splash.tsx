@@ -5,6 +5,11 @@ export const SPLASH_MS = 1300
 
 type Splash = { title: string; sub: string; icon: ReactNode }
 
+// The team's chibi holding its shield, in place of abstract icons on protect / safe screens (Sơn 30/11).
+export const ChibiHero = ({ pose = 'dung', size = 150 }: { pose?: 'dung' | 'bay'; size?: number }) => (
+  <img src={`/chibi-${pose}.webp`} alt="" className="chibi-hero" width={size} height={size} style={{ width: size, height: size }} />
+)
+
 // The team's own chibi mascot running back and forth along the bottom of a waiting screen.
 export const ChibiRun = () => (
   <div className="chibi-run" aria-hidden="true"><img src="/chibi-chay.webp" alt="" width={118} height={97} /></div>

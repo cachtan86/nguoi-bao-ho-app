@@ -132,5 +132,7 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 @keyframes chibiHop{to{translate:0 -8px}}
 .chibi-point{width:150px;display:block;margin:-8px auto -6px;animation:chibiBob 1.6s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes chibiBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
+.chibi-hero{object-fit:contain;flex:none;display:block;animation:chibiBob 2.2s ease-in-out infinite;filter:drop-shadow(0 8px 14px rgba(236,47,150,.22))}
 .chibi-mini{width:56px;height:56px;object-fit:contain;flex:none;animation:chibiBob 2s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.chibi-run,.chibi-run img,.chibi-point,.chibi-mini{animation:none}}
+@media (prefers-reduced-motion:reduce){.chibi-run,.chibi-run img,.chibi-point,.chibi-hero{object-fit:contain;flex:none;display:block;animation:chibiBob 2.2s ease-in-out infinite;filter:drop-shadow(0 8px 14px rgba(236,47,150,.22))}
+.chibi-mini{animation:none}}
