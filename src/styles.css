@@ -98,11 +98,12 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .m-tab.on{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .m-dot{position:absolute;top:8px;right:12px;width:9px;height:9px;border-radius:50%;background:var(--red)}
 .m-menu{min-height:42px;padding:0 12px;border-radius:12px;border:1.5px solid var(--guardian);background:var(--guardian-soft);color:var(--guardian);font-size:14px;font-weight:700;flex:none}
-.m-hint{font-size:13px;line-height:1.35;color:var(--text-2);padding:6px 14px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px}
+.m-hint{font-size:13px;line-height:1.35;color:var(--text-2);padding:7px 14px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:34px}
+.m-hint .tag{flex:none}
 .m-sheet{position:absolute;z-index:5;left:0;right:0;top:58px;max-height:calc(100svh - 58px);overflow-y:auto;background:#FFF4FA;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 24px rgba(0,0,0,.18)}
 .phone.m{flex:1;min-height:0;width:100%;height:auto;border:0;border-radius:0}
 .phone.m .scr{padding-bottom:max(20px,env(safe-area-inset-bottom))}
-.m-toast{position:fixed;z-index:6;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:0 16px;border:0;border-radius:16px;background:#1F1A24;color:#fff;font-size:15px;font-weight:600;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.m-toast{position:fixed;z-index:6;left:12px;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 60px);display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:0 16px;border:0;border-radius:16px;background:#1F1A24;color:#fff;font-size:15px;font-weight:600;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .m-toast span{color:#FCE4F1;font-weight:700;flex:none}
 
 @media (max-width:900px){
@@ -142,3 +143,23 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .push-ic{font-size:18px;flex:none}
 .push-on{min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;flex:none}
 .push-x{width:32px;height:32px;border:0;background:transparent;color:var(--text-2);font-size:22px;line-height:1;flex:none}
+
+/* No lone word on the last line of headings; nicer breaks in body text (Chrome 114+, Safari 17.5+). */
+.t1,.t2,.hdr .lg,.splash-title,.alert-title,h1,h2{text-wrap:balance}
+.mu,.splash-sub,p{text-wrap:pretty}
+.btn,.seg,.m-menu,.tag,.pill{white-space:nowrap}
+.m-toast{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Two-device room header: who this phone is, the room and link state; two compact buttons. */
+.room-top{gap:8px}
+.room-id{flex:1;min-width:0}
+.room-role{font-size:17px;font-weight:700;line-height:1.2;color:var(--text)}
+.room-meta{font-size:12.5px;color:var(--text-2);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.room-btn{min-height:38px;padding:0 10px;border-radius:12px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:13.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap}
+.room-btn[aria-expanded="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+
+/* Alert header on Lan's phone: small uppercase kicker with icon, then one strong line. */
+.alert-hdr{gap:4px;padding:28px 24px 24px}
+.alert-kicker{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.92}
+.alert-title{font-family:'Momo Trust Display','Momo Trust Sans',Outfit,system-ui,sans-serif;font-size:30px;line-height:1.2}

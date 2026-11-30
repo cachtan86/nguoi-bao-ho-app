@@ -44,10 +44,6 @@ export function RoomPick({ code }: { code: string }) {
   )
 }
 
-const LINK_TEXT: Record<Link, string> = {
-  connecting: 'Đang nối…', online: 'Đã nối mạng', local: 'Chỉ nối các tab trên trình duyệt này', offline: 'Chưa nối được',
-}
-
 export function RoomApp({ code, role }: { code: string; role: Role }) {
   const { s, d, a, room } = useDemo()
   const rec = useRecorder()
@@ -123,34 +119,38 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
     text: role === 'lan' ? 'Lan mời Mẹ bật Người Bảo Hộ. Mẹ bấm vào link này nhé:' : 'Mở Máy Lan của Người Bảo Hộ:',
     url: otherUrl,
   }).catch(() => {})
+  // The notification prompt only on calm screens, never on top of an alert or a call.
+  const calm = !['alert', 'mild', 'calling', 'incoming', 'inCall', 'outcome'].includes(s.con) && !['hold', 'ai', 'yellow', 'incoming', 'inCall', 'callOut', 'scan', 'askBad'].includes(s.me)
   const pushText = {
-    off: role === 'lan' ? 'Bật thông báo để biết ngay khi Mẹ có dấu hiệu bị lừa, kể cả lúc đã tắt app.' : 'Bật thông báo để nhận lời nhắn và cuộc gọi của Lan, kể cả lúc đã tắt app.',
+    off: role === 'lan' ? 'Nhận cảnh báo cả khi đã tắt app.' : 'Nhận tin của Lan cả khi đã tắt app.',
     busy: 'Đang bật thông báo…',
-    error: 'Chưa bật được thông báo. Thử lại nhé.',
-    'need-install': 'Trên iPhone: bấm nút Chia sẻ → “Thêm vào MH chính”, rồi mở app từ màn hình chính để bật thông báo.',
-    blocked: 'Thông báo đang bị chặn. Vào cài đặt trình duyệt, cho phép thông báo của trang này.',
+    error: 'Chưa bật được. Thử lại nhé.',
+    'need-install': 'iPhone: Chia sẻ → “Thêm vào MH chính” để nhận thông báo.',
+    blocked: 'Thông báo đang bị chặn trong cài đặt trình duyệt.',
   } as Record<string, string>
 
   return (
     <div className="room-wrap">
       <main className="m-page">
-        <header className="m-top">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 16, fontWeight: 700 }}>{ROLE_NAME[role]} <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>· phòng {code}</span></p>
-            <p style={{ fontSize: 12.5, color: 'var(--text-2)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: link === 'online' || link === 'local' ? 'var(--green)' : link === 'connecting' ? 'var(--yellow)' : 'var(--red)' }} />
-              {LINK_TEXT[link]}{peer ? ` · ${ROLE_NAME[other(role)]} đã vào` : ` · chờ ${ROLE_NAME[other(role)]}`}
+        <header className="m-top room-top">
+          <div className="room-id">
+            <p className="room-role">{ROLE_NAME[role]}</p>
+            <p className="room-meta">
+              <span className="room-dot" style={{ background: link === 'online' || link === 'local' ? 'var(--green)' : link === 'connecting' ? 'var(--yellow)' : 'var(--red)' }} aria-hidden="true" />
+              Phòng {code} · {peer ? 'đã nối' : link === 'connecting' ? 'đang nối…' : link === 'offline' ? 'mất mạng' : `chờ ${other(role) === 'me' ? 'Mẹ' : 'Lan'}`}
             </p>
           </div>
-          <button className="m-menu" aria-expanded={invite} onClick={() => { setInvite(!invite); setSheet(false) }}>{invite ? 'Đóng' : `Mở ${ROLE_NAME[other(role)]}`}</button>
-          <button className="m-menu" aria-expanded={sheet} onClick={() => { setSheet(!sheet); setInvite(false) }}>{sheet ? 'Đóng' : 'Bảng thử'}</button>
+          <button className="room-btn" aria-expanded={invite} aria-label={`Mở ${ROLE_NAME[other(role)]} bằng mã QR`} onClick={() => { setInvite(!invite); setSheet(false) }}>
+            {invite ? <I.Close size={18} /> : <I.QrIc size={18} />}<span>{invite ? 'Đóng' : ROLE_NAME[other(role)]}</span></button>
+          <button className="room-btn" aria-expanded={sheet} aria-label="Bảng thử" onClick={() => { setSheet(!sheet); setInvite(false) }}>
+            {sheet ? <I.Close size={18} /> : <I.Sliders size={18} />}<span>{sheet ? 'Đóng' : 'Thử'}</span></button>
         </header>
         <p className="m-hint" aria-live="polite">{showAi ? <><span className="tag nb">AI</span> {aiLine}</> : d.hint}</p>
-        {push !== 'on' && push !== 'unsupported' && !pushHidden && (
+        {push !== 'on' && push !== 'unsupported' && !pushHidden && calm && (
           <div className="push-bar" role="status">
             <span className="push-ic" aria-hidden="true">🔔</span>
             <span style={{ flex: 1 }}>{pushText[push]}</span>
-            {(push === 'off' || push === 'error') && <button className="push-on" onClick={() => void turnOnPush()}>Bật</button>}
+            {(push === 'off' || push === 'error') && <button className="push-on" onClick={() => void turnOnPush()}>Bật thông báo</button>}
             <button className="push-x" aria-label="Ẩn" onClick={() => setPushHidden(true)}>×</button>
           </div>
         )}

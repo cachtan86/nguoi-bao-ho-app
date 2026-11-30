@@ -365,7 +365,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <div className="sp" />
           <div className="actions">
             <button className={`btn${d.objective ? ' o' : ''}`} onClick={a.send} disabled={s.ai1.st === 'loading' || !!s.demo || d.needAmount}>
-              {s.ai1.st === 'loading' ? x('Mẹ chờ 5 giây nhé, tiền vẫn an toàn') : d.needAmount ? 'Nhập số tiền để tiếp tục' : d.sendLabel}</button>
+              {s.ai1.st === 'loading' ? 'Chờ chút, tiền vẫn an toàn' : d.needAmount ? 'Nhập số tiền để tiếp tục' : d.sendLabel}</button>
           </div>
         </div>
       </>)
@@ -436,7 +436,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         )}
         <ChibiHero size={s.lanMsg ? 96 : 170} />
         <GuardianNote text="Đang giữ tiền lại" />
-        <p className="t1">{x(HOLD_TITLE)}</p>
+        <p className="t1" style={{ fontSize: 26 }}>{x(HOLD_TITLE)}</p>
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>
         {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài MoMo…' : 'Gọi tổng đài MoMo'}</button>}
         <div className="sp" />
@@ -464,7 +464,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <button className="seg" onClick={() => a.ask({ kind: 'anhMau' })}>Dùng ảnh mẫu</button>
             <button className="seg" onClick={() => a.ask({ kind: 'linkMau' })}>Dùng link mẫu</button>
           </div>
-          <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Ảnh và chữ Mẹ gửi được chuyển cho AI để đọc. Đừng gửi ảnh có mật khẩu, mã OTP hay số tài khoản của Mẹ.')}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Trợ lý AI sẽ đọc ảnh, chữ Mẹ gửi. Đừng gửi mật khẩu, mã OTP.')}</p>
         </div>
       </>)
 
@@ -487,7 +487,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         {s.askPreview
           ? <img src={s.askPreview} alt={x('Ảnh Mẹ gửi')} style={{ maxWidth: '80%', maxHeight: 360, borderRadius: 16, border: '1px solid var(--border)' }} />
           : <img src="/mascot-face.webp" alt="" className="mascot-face" width={120} height={120} style={{ boxShadow: '0 0 0 14px var(--brand-soft)' }} />}
-        <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Trợ lý đang đọc ảnh…' : x('Mẹ chờ 5 giây nhé, Trợ lý đang xem')}</p>
+        <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Trợ lý đang đọc ảnh…' : 'Trợ lý đang xem…'}</p>
+        <p className="mu">{x('Mẹ chờ chút nhé')}</p>
         <ChibiRun />
       </div>)
 

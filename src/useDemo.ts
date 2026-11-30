@@ -253,39 +253,40 @@ export function derive(s: State) {
 
   const M = s.me, C = s.con
   let aiMe = 'Bước này không dùng AI'
-  if (M === 'transfer') aiMe = s.ai1.st === 'loading' ? 'AI-1 · đang đọc lời nhắn…' : 'AI-1 · đọc lời nhắn, nhận diện kịch bản'
-  else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 · đang hiểu câu trả lời của Mẹ…' : 'AI-2 · hội thoại hỏi lại Mẹ'
-  else if (M === 'scan' || M === 'askBad' || M === 'askOk') aiMe = 'AI-1 · nhận diện kịch bản trong ảnh, link, lời kể'
+  // One short line each (fits a 360px phone): what the AI is doing now, or what to tap next.
+  if (M === 'transfer') aiMe = s.ai1.st === 'loading' ? 'AI-1 đang đọc lời nhắn…' : 'AI-1 nhận diện chiêu lừa'
+  else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 đang hiểu câu trả lời…' : 'AI-2 hỏi lại 1 câu'
+  else if (M === 'scan' || M === 'askBad' || M === 'askOk') aiMe = 'AI-1 đọc ảnh, link, lời kể'
   if (s.ruleNote && (M === 'ai' || M === 'askBad' || M === 'askOk' || M === 'yellow' || M === 'hold' || M === 'ack')) aiMe = s.ruleNote
   let aiCon = 'Bước này không dùng AI'
   if ((C === 'alert' || C === 'mild') && s.ai3.st !== 'idle')
-    aiCon = s.ai3.st === 'loading' ? 'AI-3 · đang tóm tắt cho Lan…' : s.ai3.st === 'error' ? 'AI-3 lỗi · đang hiện tóm tắt có sẵn' : 'AI-3 · tóm tắt cho Lan'
-  else if (C === 'inCall' && ctx) aiCon = 'AI-3 · gợi ý câu nên nói'
+    aiCon = s.ai3.st === 'loading' ? 'AI-3 đang tóm tắt cho Lan…' : s.ai3.st === 'error' ? 'AI-3 lỗi, đang dùng tóm tắt có sẵn' : 'AI-3 tóm tắt cho Lan'
+  else if (C === 'inCall' && ctx) aiCon = 'AI-3 gợi ý câu nên nói'
 
-  let hint = 'Trên máy Mẹ: thử “Chuyển tiền” hoặc “Hỏi Trợ lý”'
-  if (s.demo) hint = 'Đang chạy thử một chạm, AI thật đang làm từng bước…'
-  else if (C === 'start') hint = 'Bắt đầu: bấm “Mời Mẹ” trên máy Lan, hoặc bấm một nút “Bấm thử 1 chạm”'
-  else if (M === 'invite') hint = 'Trên máy Mẹ: bấm “Đồng ý”'
-  else if (M === 'backup') hint = 'Mẹ chọn người thứ hai sẽ được báo khi Lan không nghe máy, hoặc bỏ qua'
-  else if (M === 'consent') hint = 'Bấm loa để nghe đọc. Thử tắt một quyền để xem luồng đổi'
+  let hint = 'Máy Mẹ: thử “Chuyển tiền” hoặc “Hỏi Trợ lý”'
+  if (s.demo) hint = 'Đang chạy thử, AI thật làm từng bước…'
+  else if (C === 'start') hint = 'Bấm “Mời Mẹ” hoặc một nút “Bấm thử 1 chạm”'
+  else if (M === 'invite') hint = 'Máy Mẹ: bấm “Đồng ý”'
+  else if (M === 'backup') hint = 'Chọn người được báo khi Lan không nghe máy'
+  else if (M === 'consent') hint = 'Bấm loa để nghe đọc, gạt để tắt từng quyền'
   else if (M === 'rules') hint = 'Mẹ tự chọn hạn mức và quy tắc'
-  else if (M === 'record') hint = 'Mẹ bấm micro rồi đọc câu dặn. Không ghi được thì bấm “Bỏ qua, ghi sau”'
+  else if (M === 'record') hint = 'Bấm micro rồi đọc câu dặn, hoặc bỏ qua'
   else if (M === 'incoming' || C === 'incoming') hint = 'Bấm nút xanh để nghe máy'
-  else if (C === 'inCall') hint = 'Bấm nút đỏ để kết thúc cuộc gọi'
-  else if (C === 'outcome') hint = 'Trên máy Lan: chọn kết quả. Mẹ vẫn là người quyết định'
-  else if (M === 'advice') hint = 'Trên máy Mẹ: Mẹ tự bấm quyết định'
-  else if (C === 'alert' && M === 'hold' && !s.noAns) hint = 'Lan bấm “Gọi Mẹ” hoặc “Nhắn chữ lên màn hình Mẹ”, hoặc thử nút “Lan không nghe máy” trong bảng thử'
-  else if (C === 'alert') hint = 'Trên máy Lan: bấm “Gọi Mẹ”'
-  else if (C === 'mild') hint = 'Lan nhận tin “Cần để ý”: gọi Mẹ hoặc bấm “Đã xem”'
-  else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được, không phải chờ'
-  else if (M === 'qr') hint = 'Quét mã QR, hoặc bấm một mã mẫu: mã người lạ gửi có sẵn số tiền, mã người quen thì Mẹ tự nhập'
-  else if (M === 'transfer') hint = s.tx.amountInQr === false ? 'Mẹ nhập số tiền rồi bấm Tiếp tục' : 'Số tiền do mã QR điền sẵn. Đổi “Kịch bản” để thử tài khoản sạch, chia nhỏ'
-  else if (M === 'ai') hint = 'Bấm Có/Không, hoặc bấm micro và nói như Mẹ đang bị dẫn dắt'
-  else if (M === 'yellow') hint = s.cd > 0 && !s.talked ? '“Vẫn chuyển” mở sau 10 phút, hoặc ngay khi Mẹ đã nói chuyện với Lan (đồng hồ chạy nhanh để demo)' : 'Giờ Mẹ có thể tự quyết'
-  else if (M === 'ask') hint = 'Chọn ảnh chụp tin nhắn lạ, dán link, hoặc nói cho Trợ lý. Chưa có ảnh thì bấm “Dùng ảnh mẫu”'
-  else if (M === 'askLink') hint = 'Dán đường link hoặc tin nhắn lạ rồi bấm “Gửi cho Trợ lý”'
+  else if (C === 'inCall') hint = 'Bấm nút đỏ để kết thúc'
+  else if (C === 'outcome') hint = 'Máy Lan: chọn kết quả cuộc gọi'
+  else if (M === 'advice') hint = 'Máy Mẹ: Mẹ tự bấm quyết định'
+  else if (C === 'alert' && M === 'hold' && !s.noAns) hint = 'Lan: bấm “Gọi Mẹ” hoặc “Nhắn chữ”'
+  else if (C === 'alert') hint = 'Máy Lan: bấm “Gọi Mẹ”'
+  else if (C === 'mild') hint = 'Lan: gọi Mẹ hoặc bấm “Đã xem”'
+  else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được'
+  else if (M === 'qr') hint = 'Quét mã QR hoặc chọn một mã mẫu'
+  else if (M === 'transfer') hint = s.tx.amountInQr === false ? 'Nhập số tiền rồi bấm “Chuyển”' : 'Số tiền có sẵn trong mã QR'
+  else if (M === 'ai') hint = 'Bấm Có/Không hoặc nói câu trả lời'
+  else if (M === 'yellow') hint = s.cd > 0 && !s.talked ? '“Vẫn chuyển” mở sau 10 phút (chạy nhanh)' : 'Giờ Mẹ có thể tự quyết'
+  else if (M === 'ask') hint = 'Gửi ảnh, link hoặc nói. Có sẵn ảnh mẫu'
+  else if (M === 'askLink') hint = 'Dán link hoặc tin nhắn rồi bấm Gửi'
   else if (M === 'scan') hint = 'Trợ lý đang xem…'
-  else if (C === 'done' || M === 'result') hint = 'Xong một vòng. Bấm “Làm lại” hoặc thử luồng khác'
+  else if (C === 'done' || M === 'result') hint = 'Xong một vòng. Bấm “Làm lại” để thử tiếp'
 
   const sc = s.ai1.r?.scenarios ?? (isFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
   const yellowText = sc.includes('doa_phap_ly') ? 'Công an thật không bắt chuyển tiền.'
@@ -304,7 +305,7 @@ export function derive(s: State) {
     addr: cap(s.honorific.trim() || 'mẹ'),
     noAnsBusy: !!s.demo,
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
-    sendLabel: objective ? (holdNow ? 'Tiếp tục' : s.t[1] ? 'Tiếp tục · Trợ lý hỏi 1 câu' : 'Tiếp tục') : 'Chuyển',
+    sendLabel: objective ? 'Tiếp tục' : 'Chuyển',
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,

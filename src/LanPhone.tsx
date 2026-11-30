@@ -24,11 +24,10 @@ function Rows({ d }: { d: Derived }) {
 }
 
 // Short alert first; the full rows only when Lan asks for them.
-function Brief({ d, title, color }: { s: State; d: Derived; title: string; color: string }) {
+function Brief({ d }: { s: State; d: Derived }) {
   const [open, setOpen] = useState(false)
   return (<>
     <div className="card" style={{ gap: 8 }}>
-      <p className="t2" style={{ color, fontSize: 22, fontWeight: 700 }}>{title}</p>
       <p style={{ fontSize: 20, lineHeight: 1.45, fontWeight: 600 }}>{d.alertLine}</p>
     </div>
     <div className="card row" style={{ gap: 12, background: 'var(--green-bg)', border: 0, alignItems: 'flex-start' }}>
@@ -56,7 +55,7 @@ function BlockedList({ s, d, a }: { s: State; d: Derived; a: Actions }) {
       <p className="t1" style={{ color: 'inherit' }}>Mẹ đã chặn</p>
     </div>
     <div className="scr">
-      <p className="mu" style={{ fontSize: 17 }}>Thông tin người gửi mã QR hay tin nhắn lừa đảo. Cần thì chép lại để trình báo công an.</p>
+      <p className="mu" style={{ fontSize: 17 }}>Thông tin kẻ lừa, chép lại để trình báo công an.</p>
       {s.blockedList.length === 0 && <div className="card ctr" style={{ padding: 24 }}><p className="mu">Chưa có vụ nào.</p></div>}
       {s.blockedList.map((b) => (
         <div key={b.id} className="card" style={{ gap: 10 }}>
@@ -69,7 +68,7 @@ function BlockedList({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           {b.amt && <Field k="Số tiền đòi chuyển" v={`${b.amt} · Mẹ đã hủy`} />}
           {b.note && <Field k={b.kind === 'tin_la' ? 'Nội dung tin' : 'Lời nhắn'} v={`“${b.note}”`} />}
           {b.signs.length > 0 && <Field k="Dấu hiệu" v={b.signs.join(', ')} />}
-          <button className="btn o" onClick={() => void copy(b)} style={{ minHeight: 52 }}><I.Copy size={20} />{copied === b.id ? 'Đã chép thông tin' : 'Chép thông tin để trình báo'}</button>
+          <button className="btn o" onClick={() => void copy(b)} style={{ minHeight: 52 }}><I.Copy size={20} />{copied === b.id ? 'Đã chép' : 'Chép để trình báo'}</button>
           {copied === -1 && <p className="mu" style={{ fontSize: 15 }}>Máy không cho chép tự động, Lan giữ ngón tay lên chữ để chép nhé.</p>}
         </div>
       ))}
@@ -135,12 +134,12 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
 
     case 'alert':
       return (<>
-        <div className="hdr" style={{ background: 'var(--red)' }} role="alert">
-          <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,.22)', borderRadius: 999, padding: '4px 12px', fontSize: 15, fontWeight: 700 }}>Người Bảo Hộ · Cần gọi ngay</span>
-          <p style={{ marginTop: 6, fontSize: 30, fontWeight: 700 }}>Mẹ cần bạn ngay</p>
+        <div className="hdr alert-hdr" style={{ background: 'var(--red)' }} role="alert">
+          <p className="alert-kicker"><I.Alert size={18} />Cần gọi ngay</p>
+          <p className="alert-title">Mẹ cần bạn ngay</p>
         </div>
         <div className="scr">
-          <Brief s={s} d={d} title="Cảnh báo" color="var(--red)" />
+          <Brief s={s} d={d} />
           {s.noAns && <p className="mu" style={{ fontSize: 17, textAlign: 'center' }}>{s.backup ? `Đã quá 3 phút · Người Bảo Hộ đã báo thêm ${s.backup}` : 'Đã quá 3 phút · Mẹ chưa chọn người thứ hai để báo'}</p>}
           <div className="sp" />
           <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.afterRealCall} className="btn g" style={{ minHeight: 68, fontSize: 21 }}><I.Phone size={24} />Gọi Mẹ</CallAction>
@@ -153,12 +152,12 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
 
     case 'mild':
       return (<>
-        <div className="hdr" style={{ background: 'var(--yellow-bg)', color: 'var(--text)' }} role="status">
-          <span style={{ alignSelf: 'flex-start', background: 'var(--guardian)', color: '#fff', borderRadius: 999, padding: '4px 12px', fontSize: 15, fontWeight: 700 }}>Người Bảo Hộ · Cần để ý</span>
-          <p style={{ marginTop: 6, fontSize: 30, fontWeight: 700, color: 'var(--yellow-text)' }}>Có điều lạ ở Mẹ</p>
+        <div className="hdr alert-hdr" style={{ background: 'var(--yellow-bg)', color: 'var(--yellow-text)' }} role="status">
+          <p className="alert-kicker"><I.Exclaim size={18} />Cần để ý</p>
+          <p className="alert-title">Có điều lạ ở Mẹ</p>
         </div>
         <div className="scr">
-          <Brief s={s} d={d} title="Cần để ý" color="var(--yellow-text)" />
+          <Brief s={s} d={d} />
           <div className="sp" />
           <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Mẹ</CallAction>
           <button className="btn o" onClick={a.seen}>Đã xem</button>
@@ -199,8 +198,8 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
 
     case 'outcome':
       return (<div className="scr" style={{ paddingTop: 56 }}>
-        <p className="t1">Thế nào rồi?</p>
-        <p className="mu">Lan chỉ khuyên. Mẹ là người bấm quyết định.</p>
+        <p className="t1">Kết quả cuộc gọi</p>
+        <p className="mu">Lan khuyên, Mẹ là người quyết định.</p>
         <div className="sp" />
         <button className="btn r" onClick={a.scam} style={{ minHeight: 68 }}>{d.scamLabel}</button>
         <button className="btn o" onClick={a.safe} style={{ minHeight: 68 }}>{d.safeLabel}</button>

@@ -22,8 +22,9 @@ function usePhoneLayout() {
 }
 
 // On a phone, what on the other device deserves a heads-up.
-const ME_NEWS: Partial<Record<MeScreen, string>> = { invite: 'Lan vừa mời Mẹ bật Người Bảo Hộ', incoming: 'Lan đang gọi Mẹ', advice: 'Lan đã gọi xong, Mẹ xem lời khuyên' }
-const LAN_NEWS: Partial<Record<ConScreen, string>> = { alert: 'Mẹ cần bạn ngay', mild: 'Có điều lạ ở Mẹ', incoming: 'Mẹ đang gọi bạn', outcome: 'Lan chọn kết quả cuộc gọi' }
+// Short enough for one line on a 360px phone.
+const ME_NEWS: Partial<Record<MeScreen, string>> = { invite: 'Lan gửi lời mời', incoming: 'Lan đang gọi', advice: 'Lan đã gọi xong' }
+const LAN_NEWS: Partial<Record<ConScreen, string>> = { alert: 'Mẹ cần bạn ngay', mild: 'Có điều lạ ở Mẹ', incoming: 'Mẹ đang gọi', outcome: 'Chọn kết quả cuộc gọi' }
 
 function PhoneLayout({ s, d, a, rec, reset }: { s: State; d: Derived; a: Actions; rec: ReturnType<typeof useRecorder>; reset: () => void }) {
   const [tab, setTab] = useState<'me' | 'lan'>('lan')
