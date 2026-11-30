@@ -6,8 +6,8 @@ import { MePhone } from './MePhone'
 import { LanPhone } from './LanPhone'
 import { stopSpeaking } from './speak'
 import { Controls, DISCLAIMER } from './Controls'
-import { readRoom } from './room'
-import { RoomApp, RoomPick } from './RoomApp'
+import { readRoom, roomUrl } from './room'
+import { RoomApp, RoomPick, lastRoom } from './RoomApp'
 
 function usePhoneLayout() {
   const q = '(max-width: 600px)'
@@ -81,6 +81,11 @@ function PhoneLayout({ s, d, a, rec, reset }: { s: State; d: Derived; a: Actions
 // ?phong=12345 → pick a role; ?phong=12345&vai=me|lan → one phone per device, kept in step over Realtime.
 export default function App() {
   const r = readRoom()
+  // Opened from the home-screen icon: go back to this device's last room and role.
+  if (!r && new URLSearchParams(location.search).has('pwa')) {
+    const last = lastRoom()
+    if (last) { location.replace(roomUrl(last.code, last.role)); return null }
+  }
   if (r && r.role) return <RoomApp code={r.code} role={r.role} />
   if (r) return <RoomPick code={r.code} />
   return <OneScreen />

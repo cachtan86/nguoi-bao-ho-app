@@ -434,7 +434,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <p style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.35 }}>{x(LAN_NUDGE)}</p>
           </div>
         )}
-        <ChibiHero size={s.lanMsg ? 130 : 170} />
+        <ChibiHero size={s.lanMsg ? 96 : 170} />
         <GuardianNote text="Đang giữ tiền lại" />
         <p className="t1">{x(HOLD_TITLE)}</p>
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>

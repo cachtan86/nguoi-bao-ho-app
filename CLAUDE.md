@@ -8,6 +8,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 - Chạy thử: `npm run dev` → http://localhost:5173 (Chrome)
 - Build: `npm run build` (gồm `tsc -b`, phải hết lỗi kiểu)
 - Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 17 test, tất cả phải đạt.
+- Test hàm push (không cần mạng): `cd supabase/functions/push` rồi `deno test --no-lock --allow-env --allow-read core.test.ts`. Hiện có 5 test.
 - Thử 2 máy trên 1 máy tính: mở 2 tab `http://localhost:5173/?phong=12345`, một tab vai Mẹ, một tab vai Lan (nối qua BroadcastChannel).
 
 ## Kiến trúc cần giữ
@@ -23,7 +24,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 ## Bảo mật (bắt buộc)
 
-- Khóa Gemini chỉ nằm ở Supabase Secrets. Không đưa vào `src/`, không đặt vào biến `VITE_*`, không in ra log.
+- Khóa Gemini và khóa VAPID riêng chỉ nằm ở Supabase Secrets: không đưa vào `src/`, không đặt vào biến `VITE_*`, không in ra log. (Khóa VAPID công khai thì được phép nằm trong `src/push.ts`.)
 - Trình duyệt chỉ được dùng URL Supabase và khóa **publishable**.
 - Không đọc, in hay chép nội dung `.env`, `.env.local`, `supabase/functions/.env`. Không commit các file này. Chỉ sửa `.env.example`.
 - Trước khi đóng gói zip: chạy `/security-review` và quét bundle `dist/` xem có khóa không.
@@ -43,7 +44,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 ## Sau mỗi lần sửa code
 
-1. `npm run build` và 17 test Deno đều đạt.
+1. `npm run build`, 17 test hàm AI và 5 test hàm push đều đạt.
 2. Thử lại 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
 3. Cập nhật `README.md` nếu đổi thư viện, phiên bản hoặc tính năng.
 4. Nhắc nhóm đóng gói lại zip ở `FintechAI_ImagineWorkspace/03_GiaiDoan3_Launch/G3-04_SourceCode_README/` (bỏ `node_modules`, `.env*` trừ `.env.example`, `.vercel`, `supabase/.temp`, `.claude`).

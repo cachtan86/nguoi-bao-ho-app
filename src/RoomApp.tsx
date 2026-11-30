@@ -8,6 +8,13 @@ import { LanPhone } from './LanPhone'
 import { stopSpeaking } from './speak'
 import { Room, realtimeConfigured, roomUrl, type Link, type Role } from './room'
 import { Controls, DISCLAIMER } from './Controls'
+import { enablePush, pushState, refreshPush, sendPush, type PushState } from './push'
+
+// Last room and role on this device, so the app opened from the home screen goes straight back to it.
+const LAST = 'nbh-last-room'
+export function lastRoom(): { code: string; role: Role } | null {
+  try { const v = JSON.parse(localStorage.getItem(LAST) ?? 'null'); return v && /^[0-9]{4,6}$/.test(v.code) && (v.role === 'me' || v.role === 'lan') ? v : null } catch { return null }
+}
 
 const ROLE_NAME: Record<Role, string> = { me: 'Máy Mẹ', lan: 'Máy Lan' }
 const other = (r: Role): Role => (r === 'me' ? 'lan' : 'me')
@@ -50,6 +57,38 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
   const [sheet, setSheet] = useState(false)
   const [copied, setCopied] = useState(false)
   const roomRef = useRef<Room | null>(null)
+  const [push, setPush] = useState<PushState | 'busy' | 'error'>('off')
+  const [pushHidden, setPushHidden] = useState(false)
+
+  useEffect(() => {
+    try { localStorage.setItem(LAST, JSON.stringify({ code, role })) } catch { /* private mode */ }
+    void pushState().then(setPush)
+    void refreshPush(code, role)
+  }, [code, role])
+
+  const turnOnPush = async () => {
+    setPush('busy')
+    try { setPush(await enablePush(code, role)) } catch { setPush('error') }
+  }
+
+  // Push the other phone when this phone causes the change (never for changes that came from the other phone).
+  const prev = useRef(s)
+  useEffect(() => {
+    const p = prev.current
+    prev.current = s
+    if (p === s) return
+    // Lan's phone vibrates when an urgent alert arrives while the app is open (Android).
+    if (role === 'lan' && s.con === 'alert' && p.con !== 'alert') navigator.vibrate?.([500, 150, 500, 150, 800])
+    if (room.isRemote(s)) return
+    if (role === 'me') {
+      if (s.con !== p.con && (s.con === 'alert' || s.con === 'mild')) sendPush(code, 'lan', s.con)
+      else if (s.con === 'incoming' && p.con !== 'incoming') sendPush(code, 'lan', 'call')
+    } else {
+      if (s.me === 'invite' && p.me !== 'invite') sendPush(code, 'me', 'invite', s.honorific)
+      if (s.lanMsg && !p.lanMsg) sendPush(code, 'me', 'nudge', s.honorific)
+      if (s.me === 'incoming' && p.me !== 'incoming') sendPush(code, 'me', 'call', s.honorific)
+    }
+  }, [s])
 
   useEffect(() => {
     const r = new Room(code, (m) => {
@@ -78,6 +117,19 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
   const aiLine = role === 'me' ? d.aiMe : d.aiCon
   const showAi = aiLine !== 'Bước này không dùng AI'
   const copy = async () => { try { await navigator.clipboard.writeText(otherUrl); setCopied(true) } catch { setCopied(false) } }
+  // Real-life invite: Lan sends the link over Zalo / SMS with the phone's own share sheet.
+  const share = () => void navigator.share?.({
+    title: 'Người Bảo Hộ',
+    text: role === 'lan' ? 'Lan mời Mẹ bật Người Bảo Hộ. Mẹ bấm vào link này nhé:' : 'Mở Máy Lan của Người Bảo Hộ:',
+    url: otherUrl,
+  }).catch(() => {})
+  const pushText = {
+    off: role === 'lan' ? 'Bật thông báo để biết ngay khi Mẹ có dấu hiệu bị lừa, kể cả lúc đã tắt app.' : 'Bật thông báo để nhận lời nhắn và cuộc gọi của Lan, kể cả lúc đã tắt app.',
+    busy: 'Đang bật thông báo…',
+    error: 'Chưa bật được thông báo. Thử lại nhé.',
+    'need-install': 'Trên iPhone: bấm nút Chia sẻ → “Thêm vào MH chính”, rồi mở app từ màn hình chính để bật thông báo.',
+    blocked: 'Thông báo đang bị chặn. Vào cài đặt trình duyệt, cho phép thông báo của trang này.',
+  } as Record<string, string>
 
   return (
     <div className="room-wrap">
@@ -94,6 +146,14 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
           <button className="m-menu" aria-expanded={sheet} onClick={() => { setSheet(!sheet); setInvite(false) }}>{sheet ? 'Đóng' : 'Bảng thử'}</button>
         </header>
         <p className="m-hint" aria-live="polite">{showAi ? <><span className="tag nb">AI</span> {aiLine}</> : d.hint}</p>
+        {push !== 'on' && push !== 'unsupported' && !pushHidden && (
+          <div className="push-bar" role="status">
+            <span className="push-ic" aria-hidden="true">🔔</span>
+            <span style={{ flex: 1 }}>{pushText[push]}</span>
+            {(push === 'off' || push === 'error') && <button className="push-on" onClick={() => void turnOnPush()}>Bật</button>}
+            <button className="push-x" aria-label="Ẩn" onClick={() => setPushHidden(true)}>×</button>
+          </div>
+        )}
         {invite && (
           <div className="m-sheet" style={{ alignItems: 'center', textAlign: 'center' }}>
             <p className="t2">Mở {ROLE_NAME[other(role)]} trên điện thoại khác</p>
@@ -102,6 +162,7 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button className="seg" onClick={() => void copy()}><I.Copy size={16} /> {copied ? 'Đã chép link' : 'Chép link'}</button>
               <a className="seg" href={otherUrl} target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>Mở ở tab mới</a>
+              {'share' in navigator && <button className="seg demo" onClick={share}>Gửi qua Zalo / tin nhắn</button>}
             </div>
             {!realtimeConfigured && <p style={{ fontSize: 13, color: 'var(--red-text)' }}>Bản này chưa có khóa Realtime nên chỉ nối được các tab trên cùng trình duyệt.</p>}
           </div>

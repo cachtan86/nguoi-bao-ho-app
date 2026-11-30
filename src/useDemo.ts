@@ -360,6 +360,9 @@ export function useDemo() {
     put({ ...p, ...(typeof f === 'function' ? f(p) : f) })
   }, [put])
 
+  // States that came from the other device (so this device does not send a push for them again).
+  const remote = useRef(new WeakSet<State>())
+
   // A change from the other device: applied without echoing it back.
   const applyRemote = useCallback((patch: Partial<State>) => {
     const p = sRef.current
@@ -367,6 +370,7 @@ export function useDemo() {
     // A countdown runs only on the device that started it; stop ours if the other side moved on.
     if (patch.me !== undefined && patch.me !== 'yellow') clearInterval(iv.current)
     const n = { ...p, ...patch }
+    remote.current.add(n)
     sRef.current = n
     setS(n)
   }, [])
@@ -374,6 +378,7 @@ export function useDemo() {
     attach: (s2: Sync | null) => { sync.current = s2 },
     applyRemote,
     snapshot: () => shareable(sRef.current),
+    isRemote: (st: State) => remote.current.has(st),
   }
 
   useEffect(() => () => { clearInterval(iv.current); clearTimeout(flushT.current) }, [])

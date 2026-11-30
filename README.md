@@ -21,7 +21,7 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 | Giữ tiền lại: “Tiền đang được giữ lại, chưa mất. Sau 30 phút, tiền tự trả về ví.” | Danh sách người Mẹ đã chặn: tên, số tài khoản, ngân hàng, chép để trình báo, nút Gọi 113 |
 | Hỏi Trợ lý: gửi ảnh chụp, dán link/tin nhắn, hoặc nói | Tóm tắt AI-3: chuyện gì, dấu hiệu, nên nói gì |
 
-Thêm: gọi thật (điền số điện thoại trong “Bảng thử” thì nút Gọi mở trình gọi của điện thoại; để trống thì cuộc gọi chỉ mô phỏng), số tiền đọc bằng chữ dưới con số, chọn người nhận tin bằng ảnh khuôn mặt, chibi chạy ở màn chờ, 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
+Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông báo một lần, rồi dù đã tắt app: máy Lan nhận “Mẹ cần bạn ngay” (nằm yên tới khi bấm, rung mạnh trên Android), máy Mẹ nhận lời nhắn, lời mời và cuộc gọi của Lan; bấm thông báo là mở đúng màn hình. Cài được lên màn hình chính như app (iPhone: Chia sẻ → “Thêm vào MH chính”, cần iOS 16.4 trở lên để nhận thông báo). Lời mời gửi qua Zalo/tin nhắn bằng bảng chia sẻ của điện thoại. Gọi thật (điền số điện thoại trong “Bảng thử” thì nút Gọi mở trình gọi của điện thoại; để trống thì cuộc gọi chỉ mô phỏng), số tiền đọc bằng chữ dưới con số, chọn người nhận tin bằng ảnh khuôn mặt, chibi chạy ở màn chờ, 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
 
 ## Công nghệ
 
@@ -33,6 +33,7 @@ Thêm: gọi thật (điền số điện thoại trong “Bảng thử” thì 
 | Nối 2 máy | Supabase Realtime (broadcast theo mã phòng), thư viện `@supabase/realtime-js`; 2 tab cùng trình duyệt dùng thêm BroadcastChannel |
 | Giọng nói | Web Speech API (nhận giọng và đọc to, `vi-VN`), MediaRecorder (ghi lời dặn) |
 | Mã QR | BarcodeDetector (quét bằng camera), đọc chuẩn VietQR/EMVCo; `qrcode-generator` (tạo QR mời máy thứ hai) |
+| Thông báo khi tắt app | Web Push (service worker `public/sw.js`, khóa VAPID), Supabase Edge Function `push` + bảng `push_subs`; cài lên màn hình chính bằng `public/manifest.webmanifest` |
 | Hosting | Vercel (gói Hobby) |
 | Công cụ vibe coding | Claude Code (viết code, test, deploy); Google AI Studio (thử prompt) |
 
@@ -49,7 +50,8 @@ Thêm: gọi thật (điền số điện thoại trong “Bảng thử” thì 
 | vite, @vitejs/plugin-react | 8.4.0, 6.3.0 | MIT | Chạy thử và build |
 | typescript | 7.0.2 | Apache-2.0 | Kiểm tra kiểu |
 | @types/react, @types/react-dom | 19.3.x | MIT | Kiểu cho React |
-| jsr:@std/assert (Deno) | 1.x | MIT | Test hàm AI |
+| jsr:@std/assert (Deno) | 1.x | MIT | Test hàm AI và hàm push |
+| jsr:@negrel/webpush (Deno) | 0.5.0 | MIT | Mã hóa và ký thông báo đẩy (RFC 8291, VAPID) trong hàm `push` |
 
 **Dịch vụ và API có sẵn:** Google Gemini API (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, gói miễn phí), Supabase (Edge Functions, Realtime, gói miễn phí), Vercel (hosting, gói Hobby), Web Speech API, MediaRecorder và BarcodeDetector có sẵn trong trình duyệt, chuẩn mã QR VietQR/EMVCo (đọc theo đặc tả công khai).
 
@@ -95,6 +97,11 @@ supabase/functions/
   ai/core.ts       logic hàm AI (tính mức, làm sạch từ, gọi Gemini)   ai/index.ts   điểm vào
   ai/core.test.ts  17 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
   _shared/prompts.json   3 system prompt + 11 ca test (chép từ G1-03)
+  push/core.ts     kiểm tra đầu vào, mẫu câu thông báo cố định        push/index.ts  lưu đăng ký, gửi thông báo
+  push/core.test.ts  5 test (không cần mạng, không cần khóa)
+supabase/migrations/   bảng push_subs (RLS bật, chỉ hàm push đọc/ghi)
+public/sw.js, public/manifest.webmanifest, public/icons/   thông báo đẩy, cài lên màn hình chính
+src/push.ts      bật thông báo, gửi thông báo cho máy kia
 ```
 
 ## Edge Function `ai`
@@ -115,6 +122,16 @@ Test (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test
 
 Thử với Gemini thật: chép `supabase/functions/.env.example` thành `supabase/functions/.env`, điền khóa, rồi trong `supabase/functions/ai` chạy `deno run --allow-net --allow-env --env-file=../.env smoke.ts`
 
+## Edge Function `push`
+
+Một địa chỉ (`POST /functions/v1/push`): `sub` (lưu đăng ký của máy này theo mã phòng và vai), `unsub`, `send` (gửi cho mọi máy của vai kia trong phòng).
+
+- Chỉ gửi **mẫu câu cố định** theo loại (`alert`, `mild` cho Lan; `nudge`, `invite` cho Mẹ; `call` cho cả hai), không nhận chữ tự do, nên không ai dùng hàm để nhắn bậy vào máy người khác. Máy Mẹ dùng đúng cách xưng hô đã chọn.
+- Chỉ gửi tới dịch vụ đẩy thật (Google, Apple, Mozilla, Microsoft) qua https. Đăng ký hết hạn (404/410) thì tự xóa.
+- Bảng `push_subs` bật RLS, không có policy: trình duyệt không đọc/ghi được, chỉ hàm `push` (khóa service role do Supabase cấp) dùng được. Chặn dồn dập 30 lần/phút mỗi IP.
+
+Test (không cần mạng): `cd supabase/functions/push` rồi `deno test --no-lock --allow-env --allow-read core.test.ts`
+
 ## Đưa lên mạng
 
 Supabase (làm 1 lần cho mỗi project):
@@ -124,7 +141,12 @@ npx supabase login
 npx supabase link --project-ref <mã project>
 npx supabase secrets set --env-file supabase/functions/.env
 npx supabase functions deploy ai --no-verify-jwt
+npx supabase db query --remote -f supabase/migrations/20261130090000_push_subs.sql
+npx web-push generate-vapid-keys          # đặt VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT vào Secrets
+npx supabase functions deploy push --no-verify-jwt
 ```
+
+Khóa VAPID công khai nằm trong `src/push.ts` (được phép công khai); khóa riêng chỉ ở Supabase Secrets.
 
 `--no-verify-jwt`: khóa `sb_publishable_` không phải JWT; hàm tự chặn dồn dập theo IP.
 
@@ -136,6 +158,7 @@ npx vercel deploy --prod --build-env VITE_SUPABASE_URL=https://<mã project>.sup
 
 ## Bảo mật
 
-- Khóa Gemini chỉ nằm ở Supabase Secrets, không có trong mã nguồn web, không có trong file nén này.
+- Khóa Gemini và khóa VAPID riêng chỉ nằm ở Supabase Secrets, không có trong mã nguồn web, không có trong file nén này.
+- Thông báo đẩy (bản demo): mã phòng 5 số là thứ duy nhất nối 2 máy. Ai biết mã phòng có thể đăng ký nhận hoặc gửi các **mẫu câu cố định** cho phòng đó; thông báo không chứa tên, số tiền hay số tài khoản. Bản thật gắn với tài khoản MoMo đã đăng nhập.
 - `.env`, `.env.local`, `supabase/functions/.env` nằm trong `.gitignore` và `.vercelignore`; chỉ có các file `.env.example` (không chứa giá trị thật).
 - Con không xem được số dư hay lịch sử của bố mẹ; chỉ nhận tin khi có dấu hiệu lừa. Ảnh chỉ gửi cho AI khi bố mẹ chọn. Dữ liệu gửi Gemini gói miễn phí có thể được Google dùng để cải thiện dịch vụ, app có ghi chú điều này.

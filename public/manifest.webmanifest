@@ -1,0 +1,16 @@
+{
+  "name": "Người Bảo Hộ",
+  "short_name": "Người Bảo Hộ",
+  "description": "Concept chống lừa đảo cho bố mẹ lớn tuổi: con là người bảo hộ.",
+  "lang": "vi",
+  "start_url": "/?pwa=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFF4FA",
+  "theme_color": "#EC2F96",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

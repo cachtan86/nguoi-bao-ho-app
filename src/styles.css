@@ -136,3 +136,9 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .chibi-mini{width:56px;height:56px;object-fit:contain;flex:none;animation:chibiBob 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.chibi-run,.chibi-run img,.chibi-point,.chibi-hero{object-fit:contain;flex:none;display:block;animation:chibiBob 2.2s ease-in-out infinite;filter:drop-shadow(0 8px 14px rgba(236,47,150,.22))}
 .chibi-mini{animation:none}}
+
+/* Push notification prompt under the room header. */
+.push-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#FFF0D9;border-bottom:1px solid #F7D9A8;font-size:14px;line-height:1.4;color:var(--text)}
+.push-ic{font-size:18px;flex:none}
+.push-on{min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;flex:none}
+.push-x{width:32px;height:32px;border:0;background:transparent;color:var(--text-2);font-size:22px;line-height:1;flex:none}
