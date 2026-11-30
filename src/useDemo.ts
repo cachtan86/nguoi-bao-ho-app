@@ -265,7 +265,7 @@ export function derive(s: State) {
   else if (C === 'inCall') hint = 'Bấm nút đỏ để kết thúc cuộc gọi'
   else if (C === 'outcome') hint = 'Trên máy Lan: chọn kết quả. Mẹ vẫn là người quyết định'
   else if (M === 'advice') hint = 'Trên máy Mẹ: Mẹ tự bấm quyết định'
-  else if (C === 'alert' && M === 'hold' && !s.noAns) hint = 'Lan bấm “Gọi Mẹ” hoặc “Nhắn lên màn hình Mẹ”, hoặc thử “Lan không nghe máy” phía trên'
+  else if (C === 'alert' && M === 'hold' && !s.noAns) hint = 'Lan bấm “Gọi Mẹ” hoặc “Nhắn chữ lên màn hình Mẹ”, hoặc thử nút “Lan không nghe máy” trong bảng thử'
   else if (C === 'alert') hint = 'Trên máy Lan: bấm “Gọi Mẹ”'
   else if (C === 'mild') hint = 'Lan nhận tin “Cần để ý”: gọi Mẹ hoặc bấm “Đã xem”'
   else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được, không phải chờ'

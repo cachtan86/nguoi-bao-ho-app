@@ -1,0 +1,53 @@
+# Người Bảo Hộ — ghi chú cho Claude Code
+
+Concept tính năng chống lừa đảo trong MoMo, bài dự thi Imagine the Future Workspace. Đội: Huy, Sơn, Quốc. Hạn vòng loại 03/12/2026, nên dừng sửa code sớm để còn thời gian đóng gói và quay video.
+Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. Đọc file đó trước, đừng đoán lại.
+
+## Lệnh
+
+- Chạy thử: `npm run dev` → http://localhost:5173 (Chrome)
+- Build: `npm run build` (gồm `tsc -b`, phải hết lỗi kiểu)
+- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 17 test, tất cả phải đạt.
+- Thử 2 máy trên 1 máy tính: mở 2 tab `http://localhost:5173/?phong=12345`, một tab vai Mẹ, một tab vai Lan (nối qua BroadcastChannel).
+
+## Kiến trúc cần giữ
+
+- `src/useDemo.ts` là nguồn sự thật duy nhất cho trạng thái và luồng. Màn hình (`MePhone.tsx`, `LanPhone.tsx`) chỉ đọc và gọi hàm, không tự giữ trạng thái luồng riêng.
+- Mức Xanh/Vàng/Đỏ, việc thay từ khó và việc bỏ "ép khẩn cấp" do **code** trong `supabase/functions/ai/core.ts` quyết định. Không tin mức do Gemini tự trả về.
+- Quy tắc đã chốt:
+  - Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi.
+  - 1 dấu hiệu: hỏi đúng 1 câu. Trả lời Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
+  - Ở mức Vàng, "Vẫn chuyển" chỉ mở sau 10 phút hoặc khi Mẹ đã nói chuyện với Lan.
+  - Muốn đổi các quy tắc này thì hỏi nhóm trước.
+- `supabase/functions/_shared/prompts.json` chép từ G1-03. Sửa prompt thì chạy lại test và `smoke.ts`.
+
+## Bảo mật (bắt buộc)
+
+- Khóa Gemini chỉ nằm ở Supabase Secrets. Không đưa vào `src/`, không đặt vào biến `VITE_*`, không in ra log.
+- Trình duyệt chỉ được dùng URL Supabase và khóa **publishable**.
+- Không đọc, in hay chép nội dung `.env`, `.env.local`, `supabase/functions/.env`. Không commit các file này. Chỉ sửa `.env.example`.
+- Trước khi đóng gói zip: chạy `/security-review` và quét bundle `dist/` xem có khóa không.
+
+## Câu chữ trên máy Mẹ (người lớn tuổi)
+
+- Mọi câu trên máy Mẹ, kể cả câu hỏi và lời AI, dùng đúng cách xưng hô đã chọn (mẹ, bố, bác…). Không viết cứng chữ "Mẹ".
+- Dùng chữ đời thường: "Đang giữ tiền lại" (không dùng "giữ lệnh"), "Ví của Mẹ" (không dùng "Ví Phụ"), "Cần gọi ngay / Cần để ý" (không dùng "báo gấp / báo nhẹ").
+- Không làm người dùng hoảng: "Tiền của Mẹ đang được giữ lại, chưa mất." Chỉ nói "vừa chuyển" khi tiền đã đi thật.
+- Nút gọi luôn có chữ dưới biểu tượng ("Nghe", "Từ chối"…).
+
+## Thương hiệu và dữ liệu
+
+- Không dùng logo, font hay hình ảnh nhận diện của MoMo.
+- Tên, số tài khoản, số tiền trong `scenarios.ts` đều là ví dụ. Không dùng dữ liệu thật của ai.
+
+## Sau mỗi lần sửa code
+
+1. `npm run build` và 17 test Deno đều đạt.
+2. Thử lại 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
+3. Cập nhật `README.md` nếu đổi thư viện, phiên bản hoặc tính năng.
+4. Nhắc nhóm đóng gói lại zip ở `FintechAI_ImagineWorkspace/03_GiaiDoan3_Launch/G3-04_SourceCode_README/` (bỏ `node_modules`, `.env*` trừ `.env.example`, `.vercel`, `supabase/.temp`, `.claude`).
+
+## Việc cần hỏi trước khi làm
+
+- Deploy (`npx vercel deploy --prod`, `npx supabase functions deploy`, `secrets set`): bản đang chạy là link nộp bài, luôn hỏi trước.
+- Thêm thư viện mới, đổi model Gemini, đổi quy tắc chấm mức.
