@@ -111,3 +111,33 @@ export const ASK_SAMPLES = {
 export const SCENARIO_LABEL: Record<string, string> = {
   ep_khan_cap: 'Giục gấp', doa_phap_ly: 'Dọa pháp lý', hua_loi_nhuan: 'Hứa lãi cao', giu_bi_mat: 'Dặn giữ bí mật', du_cai_file: 'Dụ cài app',
 }
+
+// Amount in words under the number (Huy 30/11): many older users misread long digit strings.
+// 200000 -> "Hai trăm nghìn đồng", 45000000 -> "Bốn mươi lăm triệu đồng", 1050000 -> "Một triệu không trăm năm mươi nghìn đồng".
+const DIGITS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín']
+function readGroup(n: number, full: boolean): string {
+  const h = Math.floor(n / 100), t = Math.floor((n % 100) / 10), u = n % 10
+  const out: string[] = []
+  if (full || h > 0) out.push(DIGITS[h], 'trăm')
+  if (t === 0) { if (u > 0 && (full || h > 0)) out.push('linh') }
+  else if (t === 1) out.push('mười')
+  else out.push(DIGITS[t], 'mươi')
+  if (u > 0) out.push(u === 1 && t > 1 ? 'mốt' : u === 5 && t > 0 ? 'lăm' : DIGITS[u])
+  return out.join(' ')
+}
+export function vndWords(amount: number): string {
+  const n = Math.floor(amount)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const UNITS = ['', 'nghìn', 'triệu', 'tỷ']
+  const groups: number[] = []
+  for (let v = n; v > 0; v = Math.floor(v / 1000)) groups.push(v % 1000)
+  const words: string[] = []
+  for (let i = groups.length - 1; i >= 0; i--) {
+    const g = groups[i]
+    if (g === 0) continue
+    // A group after a higher one is read in full ("không trăm năm mươi").
+    words.push(readGroup(g, i < groups.length - 1), UNITS[i % 4] + (i >= 4 ? ' tỷ' : ''))
+  }
+  const s = words.join(' ').replace(/\s+/g, ' ').trim()
+  return s[0].toUpperCase() + s.slice(1) + ' đồng'
+}

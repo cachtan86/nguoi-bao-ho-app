@@ -33,6 +33,7 @@ export const Back = (p: P) => <Svg {...p} sw={2.2}><path d="M15 18l-6-6 6-6" /><
 export const Home = (p: P) => <Svg {...p} sw={2.2}><path d="M3 11l9-7 9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></Svg>
 export const Copy = (p: P) => <Svg {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></Svg>
 export const Ban = (p: P) => <Svg {...p} sw={2.2}><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></Svg>
+export const Plus = (p: P) => <Svg {...p} sw={2.4}><path d="M12 5v14M5 12h14" /></Svg>
 export const Chevron = (p: P) => <Svg {...p} sw={2.2}><path d="M9 6l6 6-6 6" /></Svg>
 export const Play = (p: P) => <Svg {...p} fill="currentColor"><path d="M7 4v16l13-8z" /></Svg>
 export const Camera = (p: P) => <Svg {...p}><rect x="3" y="6" width="18" height="14" rx="3" /><circle cx="12" cy="13" r="3.5" /><path d="M8 6l1.5-2h5L16 6" /></Svg>

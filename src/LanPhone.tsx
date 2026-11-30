@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import * as I from './icons'
 import { reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
-import { CallBtn } from './MePhone'
+import { CallAction, CallBtn } from './MePhone'
 
 const Avatar = ({ size, font, ring }: { size: number; font: number; ring?: boolean }) => (
   <div className="av" style={{ width: size, height: size, background: 'var(--brand-soft)', color: 'var(--brand)', fontSize: font, boxShadow: ring ? '0 0 0 16px rgba(255,255,255,.08)' : undefined }}>M</div>
@@ -23,17 +23,19 @@ function Rows({ d }: { d: Derived }) {
 }
 
 // Short alert first; the full rows only when Lan asks for them.
-function Brief({ s, d, title, color }: { s: State; d: Derived; title: string; color: string }) {
+function Brief({ d, title, color }: { s: State; d: Derived; title: string; color: string }) {
   const [open, setOpen] = useState(false)
   return (<>
     <div className="card" style={{ gap: 8 }}>
-      <p className="t2" style={{ color, fontSize: 21 }}>{title}</p>
+      <p className="t2" style={{ color, fontSize: 22, fontWeight: 700 }}>{title}</p>
       <p style={{ fontSize: 20, lineHeight: 1.45, fontWeight: 600 }}>{d.alertLine}</p>
-      {s.ai3.st === 'loading' && <p className="mu" style={{ fontSize: 16, color: 'var(--guardian)', fontWeight: 600 }} aria-live="polite">Trợ lý đang tóm tắt cho bạn…</p>}
     </div>
-    <div className="card" style={{ gap: 4, background: 'var(--green-bg)', border: 0 }}>
-      <p className="mu" style={{ fontSize: 16, color: 'var(--green)', fontWeight: 700 }}>Nên nói với Mẹ</p>
-      <p style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.4 }}>{d.sayText}</p>
+    <div className="card row" style={{ gap: 12, background: 'var(--green-bg)', border: 0, alignItems: 'flex-start' }}>
+      <img src="/chibi-dung.webp" alt="" className="chibi-mini" width={56} height={56} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <p className="mu" style={{ fontSize: 16, color: 'var(--green)', fontWeight: 700 }}>Lời khuyên từ trợ lý AI</p>
+        <p style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.4 }}>{d.lanAdvice}</p>
+      </div>
     </div>
     <button className="btn o" aria-expanded={open} onClick={() => setOpen(!open)} style={{ minHeight: 52 }}>
       {open ? 'Ẩn chi tiết' : 'Xem chi tiết'}<span style={{ display: 'inline-flex', transform: open ? 'rotate(-90deg)' : 'rotate(90deg)' }}><I.Chevron size={20} /></span>
@@ -137,10 +139,10 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           <p style={{ marginTop: 6, fontSize: 30, fontWeight: 700 }}>Mẹ cần bạn ngay</p>
         </div>
         <div className="scr">
-          <Brief s={s} d={d} title="Hệ thống phát hiện dấu hiệu lừa đảo" color="var(--red)" />
+          <Brief s={s} d={d} title="Cảnh báo" color="var(--red)" />
           {s.noAns && <p className="mu" style={{ fontSize: 17, textAlign: 'center' }}>{s.backup ? `Đã quá 3 phút · Người Bảo Hộ đã báo thêm ${s.backup}` : 'Đã quá 3 phút · Mẹ chưa chọn người thứ hai để báo'}</p>}
           <div className="sp" />
-          <button className="btn g" onClick={a.callMe} style={{ minHeight: 68, fontSize: 21 }}><I.Phone size={24} />Gọi Mẹ</button>
+          <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.realCall} className="btn g" style={{ minHeight: 68, fontSize: 21 }}><I.Phone size={24} />Gọi Mẹ</CallAction>
           {/* If the scammer keeps Mẹ on the line, a call cannot get through: put the words on her hold screen instead. */}
           {s.me === 'hold' && (s.lanMsg
             ? <p className="mu" style={{ textAlign: 'center', fontSize: 17, color: 'var(--green)', fontWeight: 700 }} aria-live="polite">Đã hiện và đọc to trên máy Mẹ</p>
@@ -155,9 +157,9 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           <p style={{ marginTop: 6, fontSize: 30, fontWeight: 700, color: 'var(--yellow-text)' }}>Có điều lạ ở Mẹ</p>
         </div>
         <div className="scr">
-          <Brief s={s} d={d} title="Hệ thống thấy điều khác thường" color="var(--yellow-text)" />
+          <Brief s={s} d={d} title="Cần để ý" color="var(--yellow-text)" />
           <div className="sp" />
-          <button className="btn g" onClick={a.callMe}>Gọi Mẹ</button>
+          <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Mẹ</CallAction>
           <button className="btn o" onClick={a.seen}>Đã xem</button>
         </div>
       </>)
@@ -184,14 +186,14 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'inCall':
       return (<div className="dark">
         <Avatar size={120} font={48} />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>{s.realCall ? 'Đang gọi qua điện thoại' : '00:42'}</p>
         {s.ctx && (
           <div style={{ marginTop: 28, background: 'rgba(255,255,255,.1)', borderRadius: 18, padding: '14px 16px', textAlign: 'left', width: '100%' }}>
             <p style={{ fontSize: 16, color: '#E2D9E0' }}>Nên nói</p><p style={{ marginTop: 4, fontSize: 19, fontWeight: 600 }}>{d.sayText}</p>
           </div>
         )}
         <div className="sp" />
-        <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
+        <CallBtn label={s.realCall ? 'Gọi xong' : 'Kết thúc'} bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
       </div>)
 
     case 'outcome':

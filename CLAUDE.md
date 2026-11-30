@@ -37,7 +37,8 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 ## Thương hiệu và dữ liệu
 
-- Không dùng logo, font hay hình ảnh nhận diện của MoMo.
+- Không dùng logo, linh vật hay hình minh họa gốc của MoMo; hình minh họa tự vẽ.
+- Font: Momo Trust Sans / Display / Signature (font mở OFL-1.1, qua Fontsource), nhóm chốt ngày 30/11. Màu chính #EC2F96, nền #FFF4FA, chữ #313131 / #737373.
 - Tên, số tài khoản, số tiền trong `scenarios.ts` đều là ví dụ. Không dùng dữ liệu thật của ai.
 
 ## Sau mỗi lần sửa code

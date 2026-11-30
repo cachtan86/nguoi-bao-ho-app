@@ -3,7 +3,9 @@ import * as I from './icons'
 import { BACKUPS, LIMITS, PERM_LABELS, displayName, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
 import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
-import { SCENARIO_LABEL } from './scenarios'
+import { SCENARIO_LABEL, vndWords } from './scenarios'
+import { Face } from './Faces'
+import { ChibiRun } from './Splash'
 import { canListen, useSpeech } from './useSpeech'
 import { prepareImage } from './image'
 import { QrScanner } from './QrScanner'
@@ -28,6 +30,13 @@ export const CallBtn = ({ label, bg, onClick, children }: { label: string; bg: s
     <span style={{ fontSize: 18, fontWeight: 600 }} aria-hidden="true">{label}</span>
   </div>
 )
+
+// "Gọi": with a phone number from the demo panel it opens the phone's own dialer (a real call) and both screens
+// switch to "đang gọi"; without one it plays the on-screen call as before.
+export function CallAction({ phone, onSim, onReal, className, style, children }: { phone: string; onSim: () => void; onReal: () => void; className: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  if (phone) return <a className={className} href={`tel:${phone}`} onClick={onReal} style={{ textDecoration: 'none', ...style }}>{children}</a>
+  return <button className={className} onClick={onSim} style={style}>{children}</button>
+}
 
 const BackBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
   <div className="bar"><button className="back" aria-label="Quay lại" onClick={onBack}><I.Back size={22} /></button><p className="t2">{title}</p></div>
@@ -159,8 +168,11 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'invite':
       return (<div className="scr ctr" style={{ paddingTop: 32 }}>
-        <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ cầm khiên chắn lừa đảo" className="mascot-banner" />
-        <p className="t1">{x('Lan muốn bảo vệ Mẹ')}</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
+          <img src="/chibi-bay.webp" alt="Linh vật Người Bảo Hộ chỉ tay vào lời mời" className="chibi-point" style={{ width: 150, margin: 0, flex: 'none', scale: '-1 1' }} />
+          <Face who="Lan" size={84} />
+        </div>
+        <p className="t1" style={{ fontSize: 34 }}>{x('Lan muốn bảo vệ Mẹ')}</p>
         <p className="mu">{x('Có người lừa Mẹ chuyển tiền, Lan sẽ biết ngay.')}</p>
         <div className="sp" />
         <button className="btn" onClick={a.agree}>Đồng ý</button>
@@ -169,13 +181,15 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'backup':
       return (<div className="scr" style={{ paddingTop: 40 }}>
-        <p className="t1">Nếu Lan không nghe máy, báo cho ai nữa?</p>
-        <p className="mu">{x('Mẹ chọn một người trong danh bạ. Người này chỉ nhận tin khi Lan không nghe máy.')}</p>
-        {BACKUPS.map((b) => (
-          <button key={b.name} className="tile" style={{ minHeight: 76 }} onClick={() => a.pickBackup(b.name)}>
-            <Avatar ch={b.name.split(' ').pop()![0]} size={48} font={20} />
-            <span>{cap(b.name)}<br /><span className="tile-sub">{b.note}</span></span></button>
-        ))}
+        <p className="t1" style={{ fontSize: 34 }}>Báo thêm cho</p>
+        <div className="list">
+          {BACKUPS.map((b) => (
+            <button key={b.name} className="row" onClick={() => a.pickBackup(b.name)}>
+              <Face who={b.name} size={64} />
+              <span>{cap(b.name)}<br /><span className="tile-sub">{b.note}</span></span>
+              <span className="chev"><I.Chevron size={22} /></span></button>
+          ))}
+        </div>
         <div className="sp" />
         <button className="btn t" onClick={() => a.pickBackup(null)}>Bỏ qua, chỉ báo Lan</button>
       </div>)
@@ -183,9 +197,19 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'consent':
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Mẹ cho phép')}</p>
-        <div className="card" style={{ gap: 4, background: 'var(--guardian-soft)', border: 0 }}>
-          <p className="mu" style={{ fontSize: 16 }}>Ai sẽ nhận tin báo</p>
-          <p style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.4 }}>Lan{s.backup ? `, và ${s.backup} khi Lan không nghe máy` : ''}</p>
+        <div className="card" style={{ gap: 10 }}>
+          <p className="t2">Ai nhận</p>
+          <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
+            {['Lan', ...(s.backup ? [s.backup] : [])].map((who) => (
+              <div key={who} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                <Face who={who} size={72} /><span style={{ fontSize: 17, fontWeight: 600 }}>{cap(who)}</span></div>
+            ))}
+            {!s.backup && (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                <button className="add-circle" style={{ width: 72, height: 72 }} aria-label="Thêm người nhận" onClick={a.toBackup}><I.Plus size={30} /></button>
+                <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--brand)' }}>Thêm</span></div>
+            )}
+          </div>
         </div>
         {PERM_LABELS.map((label, i) => (
           <div key={label} className="card row" style={{ gap: 12, padding: 14 }}>
@@ -215,11 +239,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 52, borderRadius: 16, fontSize: 19, fontWeight: 700, background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CCD5'}` }}>{v} triệu</button>
             })}
           </div>
-          <p className="mu" style={{ fontSize: 16 }}>Cộng dồn trong ngày</p>
         </div>
         <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>Báo khi chuyển cho người lần đầu</span><Switch on={s.first} label="Báo khi chuyển cho người lần đầu" onClick={a.flipFirst} /></div>
         <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>
-        <p className="mu" style={{ fontSize: 17 }}>{x('Mẹ đổi được bất cứ lúc nào.')}</p>
         <div className="sp" />
         <button className="btn" onClick={a.toRecord}>Tiếp tục</button>
       </div>)
@@ -248,7 +270,6 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <button className="btn t" onClick={rec.reset}>Ghi lại</button>
         </>) : rec.status === 'idle' && (<>
           <button className="btn t" onClick={a.finish}>Bỏ qua, ghi sau</button>
-          <p className="mu" style={{ fontSize: 16 }}>Chưa ghi thì Trợ lý đọc câu dặn này bằng giọng máy.</p>
         </>)}
       </div>)
 
@@ -262,8 +283,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span>Chuyển tiền<br /><span className="tile-sub">Quét mã QR để chuyển</span></span></button>
           <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: 'Gửi ảnh, link hay tin nhắn lạ, Trợ lý xem giúp ngay', icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
             <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi xem giúp</span></span></button>
-          <button className="tile big-tile" onClick={a.callLan}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
-            <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></button>
+          <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
+            <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></CallAction>
           <div className="sp" />
           <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
             <I.ShieldCheck size={30} />
@@ -312,14 +333,18 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           {s.tx.amountInQr === false ? (
             <div className="card">
               <label htmlFor="amount" className="mu" style={{ fontSize: 17 }}>{x('Mẹ nhập số tiền')}</label>
-              <input id="amount" className="amount-input" inputMode="numeric" autoComplete="off" placeholder="0 đ" disabled={!!s.demo}
-                value={s.amountInput ? Number(s.amountInput).toLocaleString('vi-VN') : ''} onChange={(e) => a.setAmount(e.target.value)} />
-              <span style={{ fontSize: 16, color: 'var(--text-2)' }}>Mã QR này không có sẵn số tiền</span>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, borderBottom: '2px solid var(--brand)' }}>
+                <input id="amount" className="amount-input" style={{ borderBottom: 0, minWidth: 0 }} inputMode="numeric" autoComplete="off" placeholder="0" disabled={!!s.demo}
+                  value={s.amountInput ? Number(s.amountInput).toLocaleString('vi-VN') : ''} onChange={(e) => a.setAmount(e.target.value)} />
+                <span style={{ fontSize: 30, fontWeight: 700 }} aria-hidden="true">đ</span>
+              </div>
+              {Number(s.amountInput) > 0 && <span className="amount-words" aria-live="polite">{vndWords(Number(s.amountInput))}</span>}
             </div>
           ) : (
             <div className="card">
               <p className="mu" style={{ fontSize: 17 }}>Số tiền</p><p style={{ fontSize: 32, fontWeight: 700 }}>{d.amt}</p>
-              <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>{x('Số tiền có sẵn trong mã QR, Mẹ không sửa được')}</span>
+              {s.tx.gd.so_tien ? <span className="amount-words">{vndWords(s.tx.gd.so_tien)}</span> : null}
+              <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>Số tiền có sẵn trong mã QR</span>
             </div>
           )}
           <div className="card"><p className="mu" style={{ fontSize: 17 }}>Lời nhắn</p><p className="t2" style={{ fontSize: 19 }}>{d.note}</p></div>
@@ -364,7 +389,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span style={{ flex: 'none', marginTop: 1 }}><I.Alert size={22} /></span>
             <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{x('Nếu có người đang chỉ Mẹ bấm gì, Mẹ dừng lại và gọi Lan.')}</span></div>
           <div className="sp" />
-          <div className="actions"><button className="btn g" onClick={a.callLan}><I.Phone size={22} />Gọi Lan</button></div>
+          <div className="actions"><CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction></div>
         </div>
       </>)
 
@@ -382,7 +407,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="t1">Nên hỏi Lan trước</p><p className="mu">{d.yellowText}</p>
         {s.t[0] && <GuardianNote text={d.notifyText} />}
         <div className="sp" />
-        <button className="btn g" onClick={a.callLan}>Gọi Lan</button>
+        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
         <button className="btn o" onClick={a.meCancel}>Hủy chuyển</button>
         <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
         {d.stillLocked && <p className="mu" style={{ fontSize: 16 }}>{x('Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
@@ -402,7 +427,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>
         {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài MoMo…' : 'Gọi tổng đài MoMo'}</button>}
         <div className="sp" />
-        <button className="btn g" onClick={a.callLan}>Gọi Lan</button>
+        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
         <button className="btn rr" onClick={a.meCancel}>Hủy chuyển</button>
       </div>)
 
@@ -445,11 +470,12 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       </>)
 
     case 'scan':
-      return (<div className="scr ctr" style={{ paddingTop: s.askPreview ? 48 : 110 }} aria-live="polite">
+      return (<div className="scr ctr" style={{ paddingTop: s.askPreview ? 48 : 110, position: 'relative' }} aria-live="polite">
         {s.askPreview
           ? <img src={s.askPreview} alt={x('Ảnh Mẹ gửi')} style={{ maxWidth: '80%', maxHeight: 360, borderRadius: 16, border: '1px solid var(--border)' }} />
           : <img src="/mascot-face.webp" alt="" className="mascot-face" width={120} height={120} style={{ boxShadow: '0 0 0 14px var(--brand-soft)' }} />}
         <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Trợ lý đang đọc ảnh…' : x('Mẹ chờ 5 giây nhé, Trợ lý đang xem')}</p>
+        <ChibiRun />
       </div>)
 
     case 'askBad':
@@ -466,7 +492,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <div className="sp" />
           <div className="actions">
             <div style={{ display: 'flex', justifyContent: 'center' }}><GuardianNote text={d.askNotifyText} /></div>
-            <button className="btn g" onClick={a.callLan}>Gọi Lan</button>
+            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
           </div>
         </div>
       </>)
@@ -500,14 +526,15 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'inCall':
       return (<div className="dark">
         <Avatar ch="L" size={120} font={48} />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>{s.realCall ? 'Đang gọi qua điện thoại' : '00:42'}</p>
         <div className="sp" />
-        <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
+        <CallBtn label={s.realCall ? 'Gọi xong' : 'Kết thúc'} bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
       </div>)
 
     case 'wait':
-      return (<div className="scr ctr" style={{ paddingTop: 120 }}>
-        <Avatar ch="L" size={96} font={38} /><p className="t2" style={{ marginTop: 12 }}>Lan đang xem lại…</p>
+      return (<div className="scr ctr" style={{ paddingTop: 120, position: 'relative' }}>
+        <Face who="Lan" size={96} /><p className="t2" style={{ marginTop: 12 }}>Lan đang xem lại…</p>
+        <ChibiRun />
       </div>)
 
     case 'advice': {

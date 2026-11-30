@@ -41,6 +41,14 @@ export function Controls({ s, d, a, reset, showReset = true }: { s: State; d: De
       </div>
     </div>
     <div className="controls">
+      <div className="grp" role="group" aria-label="Gọi thật">
+        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>Gọi thật:</span>
+        <input aria-label="Số điện thoại máy Mẹ" className="seg" style={{ width: 150 }} type="tel" inputMode="tel" autoComplete="off" value={s.mePhone} placeholder="SĐT máy Mẹ" onChange={(e) => a.setPhones(e.target.value, s.lanPhone)} />
+        <input aria-label="Số điện thoại máy Lan" className="seg" style={{ width: 150 }} type="tel" inputMode="tel" autoComplete="off" value={s.lanPhone} placeholder="SĐT máy Lan" onChange={(e) => a.setPhones(s.mePhone, e.target.value)} />
+      </div>
+      <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>Có số thì nút “Gọi” mở trình gọi của điện thoại. Để trống thì cuộc gọi chỉ mô phỏng trên màn hình.</span>
+    </div>
+    <div className="controls">
       {showReset && <button className="reset" onClick={reset}><I.Reset size={18} />Làm lại</button>}
       {inRoom
         ? <a className="seg" href={location.pathname} style={{ textDecoration: 'none' }}>Xem cả 2 máy trên một màn hình</a>

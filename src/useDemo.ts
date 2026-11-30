@@ -49,6 +49,8 @@ export type State = {
   lanMsg: boolean; talked: boolean
   // Demo panel: pretend Lan will not pick up, applied when the hold screen comes up.
   noAnsPlan: boolean
+  // Real calls: phone numbers typed in the demo panel. With a number, "Gọi" opens the phone's dialer.
+  mePhone: string; lanPhone: string; realCall: boolean
 }
 
 const init = (): State => ({
@@ -56,7 +58,7 @@ const init = (): State => ({
   mb: 'home', cb: 'home', say: -1, t: [true, true, false], limit: 5, first: true, hold: true, report: true,
   verdict: null, adv: null, res: null, cd: 0, noAns: false, readOn: false, blocked: 0, warns: 0, hotline: false, blockedList: [],
   tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
-  backup: null, lanMsg: false, talked: false, noAnsPlan: false,
+  backup: null, lanMsg: false, talked: false, noAnsPlan: false, mePhone: '', lanPhone: '', realCall: false,
 })
 
 // Same question sets the AI uses (from the G1-03 prompt file), so screen and AI never disagree.
@@ -73,10 +75,12 @@ const YES_PHRASES: Record<QuestionSet, string[]> = {
 export function chooseQuestionSet(scenarios: string[]): QuestionSet {
   return scenarios.includes('hua_loi_nhuan') && !scenarios.includes('doa_phap_ly') ? 'dau_tu' : 'mac_dinh'
 }
-export const PERM_LABELS = ['Báo Lan khi có dấu hiệu lừa đảo', 'Trợ lý hỏi lại khi có rủi ro', 'Gửi kèm ảnh Mẹ chọn']
+// Short labels (Huy 30/11): older users read little; the speaker button reads each one aloud.
+export const PERM_LABELS = ['Khi có dấu hiệu lừa đảo', 'AI hỏi lại rủi ro', 'Gửi ảnh Mẹ chọn']
 export const LIMITS = [2, 5, 10]
 const TODAY_SENT = 9.8
 const RULE_NOTE = 'Trợ lý mạng chậm, đang dùng quy tắc có sẵn'
+const cleanPhone = (v: string) => v.replace(/[^\d+]/g, '').slice(0, 15)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export const HONORIFICS = ['mẹ', 'bố', 'bác', 'cô', 'chú', 'bà', 'ông', 'chị', 'anh']
@@ -206,6 +210,11 @@ export function derive(s: State) {
     rows.push({ k: 'Lời nhắn', v: `“${fx.note}”`, dot: 'var(--muted)' })
   }
 
+  if (ai3 && s.level === 'strong') rows.push({ k: 'Gợi ý câu nói', v: `“${ai3.nen_noi}”`, dot: 'var(--green)' })
+  const lanAdvice = ctx === 'ask' ? 'Bạn hãy gọi Mẹ ngay, dặn Mẹ xóa tin đó, đừng bấm link.'
+    : s.level === 'strong' ? 'Bạn hãy gọi Mẹ ngay, báo Mẹ đó là lừa đảo, đừng chuyển tiền.'
+    : s.paid ? 'Bạn hãy gọi hỏi Mẹ vừa chuyển cho ai.' : 'Bạn hãy gọi hỏi Mẹ định chuyển cho ai.'
+
   // The short version Lan reads first; the rows above are behind "Xem chi tiết".
   const mom = s.userName.trim() ? `Mẹ ${s.userName.trim()}` : 'Mẹ'
   const signs = signsOf(s)
@@ -291,7 +300,7 @@ export function derive(s: State) {
 
   return {
     isFlag, firstOn, overOn, cleanTrig, objective, amtShort, rows, sayText, scamLabel, safeLabel, doneTitle, doneText,
-    histText, holdText: x(holdText), aiMe, aiCon, hint, ai1Level, yellowText: x(yellowText), alertLine, mom, holdNow, x,
+    histText, holdText: x(holdText), aiMe, aiCon, hint, ai1Level, yellowText: x(yellowText), alertLine, mom, holdNow, x, lanAdvice,
     addr: cap(s.honorific.trim() || 'mẹ'),
     noAnsBusy: !!s.demo,
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
@@ -519,7 +528,7 @@ export function useDemo() {
     run.current++
     clearInterval(iv.current)
     const k = sRef.current
-    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1 })
+    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1 })
     const start = run.current
     // Pauses kept short (30/11 feedback: the alert took ~15 s); the AI calls themselves run as fast as they can.
     await sleep(300)
@@ -550,7 +559,7 @@ export function useDemo() {
   const restore = () => upd((p) => ({ me: p.mb, con: p.cb }))
 
   const actions = {
-    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, epoch: sRef.current.epoch + 1 }) },
+    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, epoch: sRef.current.epoch + 1 }) },
     setScenario: (id: 'flag' | 'clean') => {
       const tx = id === 'flag' ? TX_FLAG : TX_CLEAN
       const p = sRef.current
@@ -566,6 +575,10 @@ export function useDemo() {
       return { noAnsPlan: on, noAns: on && p.me === 'hold' && p.t[0] }
     }),
     setProfile: (honorific: string, userName: string) => upd({ honorific, userName: userName.slice(0, 20) }),
+    setPhones: (mePhone: string, lanPhone: string) => upd({ mePhone: cleanPhone(mePhone), lanPhone: cleanPhone(lanPhone) }),
+    // The phone's dialer takes over the call; both screens show "đang gọi" so the flow can go on after it.
+    realCall: () => upd((p) => ({ me: 'inCall', con: 'inCall', mb: p.me === 'inCall' ? p.mb : p.me, cb: p.con === 'inCall' ? p.cb : p.con, talked: true, realCall: true })),
+    toBackup: () => upd({ me: 'backup' }),
     invite: () => upd({ con: 'waiting', me: 'invite' }),
     later: () => upd({ con: 'start', me: 'idle' }),
     agree: () => upd({ me: 'backup' }),
@@ -614,7 +627,7 @@ export function useDemo() {
     callHotline: () => upd({ hotline: true }),
     restoreCall: restore,
     pickUp: () => upd({ me: 'inCall', con: 'inCall', talked: true }),
-    endCall: () => upd((p) => (p.ctx && p.cb !== 'home' && p.cb !== 'done' ? { con: 'outcome', me: 'wait' } : { me: p.mb, con: p.cb })),
+    endCall: () => upd((p) => ({ realCall: false, ...(p.ctx && p.cb !== 'home' && p.cb !== 'done' ? { con: 'outcome' as ConScreen, me: 'wait' as MeScreen } : { me: p.mb, con: p.cb }) })),
     toggleReport: () => upd((p) => ({ report: !p.report })),
     scam: () => upd((p) => ({ con: 'done', verdict: 'scam', me: 'advice', adv: p.ctx === 'ask' ? 'del' : p.paid ? 'report' : 'cancel' })),
     safe: () => upd((p) => ({ con: 'done', verdict: 'safe', me: 'advice', adv: p.ctx === 'ask' || p.paid ? 'ok' : 'safe' })),

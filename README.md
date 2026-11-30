@@ -20,7 +20,7 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 | Giữ tiền lại: “Tiền đang được giữ lại, chưa mất. Sau 30 phút, tiền tự trả về ví.” | Danh sách người Mẹ đã chặn: tên, số tài khoản, ngân hàng, chép để trình báo, nút Gọi 113 |
 | Hỏi Trợ lý: gửi ảnh chụp, dán link/tin nhắn, hoặc nói | Tóm tắt AI-3: chuyện gì, dấu hiệu, nên nói gì |
 
-Thêm: 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
+Thêm: gọi thật (điền số điện thoại trong “Bảng thử” thì nút Gọi mở trình gọi của điện thoại; để trống thì cuộc gọi chỉ mô phỏng), số tiền đọc bằng chữ dưới con số, chọn người nhận tin bằng ảnh khuôn mặt, chibi chạy ở màn chờ, 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
 
 ## Công nghệ
 
@@ -44,6 +44,7 @@ Thêm: 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển 
 | react, react-dom | 19.3.1 | MIT | Giao diện |
 | @supabase/realtime-js | 2.119.2 | MIT | Nối Máy Mẹ và Máy Lan |
 | qrcode-generator | 2.0.4 | MIT | Tạo mã QR mời máy thứ hai |
+| @fontsource/momo-trust-sans, momo-trust-display, momo-signature | 5.3.0 | OFL-1.1 (font mở) | Font chữ phong cách MoMo (nội dung, tiêu đề, chữ ký) |
 | vite, @vitejs/plugin-react | 8.4.0, 6.3.0 | MIT | Chạy thử và build |
 | typescript | 7.0.2 | Apache-2.0 | Kiểm tra kiểu |
 | @types/react, @types/react-dom | 19.3.x | MIT | Kiểu cho React |
@@ -53,7 +54,7 @@ Thêm: 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển 
 
 **Tài sản do nhóm tự làm trong cuộc thi:** toàn bộ mã nguồn trong `src/` và `supabase/`, 3 system prompt và 11 ca test (`prompts.json`, G1-03), thiết kế giao diện App v3, dữ liệu mẫu (tên, số tài khoản, số tiền đều là ví dụ).
 
-**Hình ảnh:** linh vật Người Bảo Hộ (`public/mascot-*.webp`, `favicon.png`) do nhóm tạo bằng công cụ AI tạo ảnh, rồi cắt và nén lại cho app. Không dùng logo, font hay hình ảnh nhận diện của MoMo.
+**Hình ảnh:** linh vật Người Bảo Hộ (`public/mascot-*.webp`, `public/chibi-*.webp`, `favicon.png`) do nhóm tạo bằng công cụ AI tạo ảnh, rồi tách nền, cắt và nén lại cho app. Ảnh khuôn mặt người nhận tin (`src/Faces.tsx`) do nhóm vẽ bằng SVG, không phải ảnh người thật. Font Momo Trust là font mã nguồn mở (OFL-1.1) cài qua npm. Không dùng logo, linh vật hay hình minh họa gốc của MoMo.
 
 **Công cụ AI đã dùng khi làm sản phẩm:**
 - Claude Code (Anthropic): viết code, test, deploy, soạn tài liệu.

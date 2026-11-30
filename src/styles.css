@@ -1,10 +1,12 @@
-:root{--brand:#A50064;--brand-soft:#FCE4F1;--brand-bg:#FFF0F7;--screen-bg:#FFF8FB;--guardian:#4B3BB0;--guardian-soft:#E7E3FA;--green:#1E9E5A;--green-bg:#E8F6EE;--yellow:#F4B400;--yellow-text:#8A6400;--yellow-bg:#FFF6DB;--red:#E5383B;--red-text:#C62828;--red-bg:#FDECEC;--text:#1F1A24;--text-2:#4A4250;--muted:#8A7F8F;--border:#EFE6EC;--white:#FFFFFF}
+:root{--brand:#EC2F96;--brand-icon:#D84395;--brand-soft:#FACEDD;--brand-bg:#FFF4FA;--screen-bg:#FFF4FA;--accent-orange:#F28715;--accent-teal:#24B8B8;--guardian:#4B3BB0;--guardian-soft:#E7E3FA;--green:#1E9E5A;--green-bg:#E8F6EE;--yellow:#F4B400;--yellow-text:#8A6400;--yellow-bg:#FFF6DB;--red:#E5383B;--red-text:#C62828;--red-bg:#FDECEC;--text:#313131;--text-2:#737373;--muted:#8A7F8F;--border:#F1E4EB;--white:#FFFFFF}
 *{box-sizing:border-box}
-/* Same as the MoMo app: the phone's own UI font (SF Pro on iPhone, Roboto on Android). */
-body{margin:0;background:#F6EEF3;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+/* MoMo-style type: Momo Trust Sans for text, Momo Trust Display for headlines (open fonts, OFL-1.1, via Fontsource). */
+body{margin:0;background:#FFF4FA;font-family:'Momo Trust Sans',Outfit,system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
 button{font:inherit;cursor:pointer}button:disabled{cursor:default}
 p{margin:0}
-a{color:var(--brand)}a:hover{color:#7A004A}
+a{color:var(--brand)}a:hover{color:var(--brand-icon)}
+.display,.t1,.hdr .lg,.splash-title,h1{font-family:'Momo Trust Display','Momo Trust Sans',Outfit,system-ui,sans-serif;font-weight:400}
+.sig{font-family:'Momo Signature',cursive;font-weight:400}
 :focus-visible{outline:3px solid var(--guardian);outline-offset:2px}
 
 .page{max-width:940px;margin:0 auto;padding:36px 48px 40px;display:flex;flex-direction:column;gap:14px}
@@ -26,16 +28,16 @@ a{color:var(--brand)}a:hover{color:#7A004A}
 .who{font-size:14px;font-weight:600;color:var(--text-2)}
 .ailine{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;font-weight:600;color:var(--text-2)}
 
-.phone{width:390px;height:844px;border-radius:48px;border:8px solid #1F1A24;background:var(--screen-bg);overflow:hidden;display:flex;flex-direction:column}
+.phone{width:390px;height:844px;border-radius:48px;border:8px solid #313131;background:var(--screen-bg);overflow:hidden;display:flex;flex-direction:column}
 .hdr{background:var(--brand);color:#fff;border-radius:0 0 32px 32px;padding:36px 24px 28px;display:flex;flex-direction:column;gap:6px}
 .hdr .sm{font-size:18px;opacity:.92}.hdr .lg{font-size:32px;font-weight:700;line-height:1.2}
 .scr{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:24px 22px 28px;overflow-y:auto}.ctr{align-items:center;text-align:center}
-.card{background:#fff;border:1px solid var(--border);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border:1px solid var(--border);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .card.row{flex-direction:row;align-items:center;gap:14px}
 .btn{width:100%;min-height:62px;border:0;border-radius:20px;background:var(--brand);color:#fff;font-size:21px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;flex:none}
 .btn.g{background:var(--green)}.btn.r{background:var(--red)}.btn.o{background:#fff;color:var(--text);border:1.5px solid #D9CCD5}.btn.rr{background:#fff;color:var(--red-text);border:1.5px solid var(--red)}.btn.t{background:transparent;color:var(--text-2);min-height:52px;font-size:18px;font-weight:600}.btn:disabled{opacity:.6}
 .tile{width:100%;min-height:88px;border:1px solid var(--border);border-radius:24px;background:#fff;display:flex;align-items:center;gap:16px;padding:16px 18px;text-align:left;font-size:22px;font-weight:600;color:var(--text);flex:none}
-.big-tile{min-height:112px;font-size:25px;gap:18px;box-shadow:0 2px 10px rgba(165,0,100,.06)}
+.big-tile{min-height:112px;font-size:25px;gap:18px;box-shadow:0 2px 10px rgba(236,47,150,.08)}
 .big-tile .ic{width:64px;height:64px;border-radius:20px}
 .tile-sub{font-size:17px;font-weight:500;color:var(--text-2)}
 .scr.home{gap:14px}
@@ -52,7 +54,7 @@ a{color:var(--brand)}a:hover{color:#7A004A}
 .sw{width:58px;height:34px;flex:none;border-radius:999px;border:0;position:relative;background:#CFC3CB}.sw.on{background:var(--guardian)}
 .knob{position:absolute;top:5px;left:5px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.sw.on .knob{left:29px}
 .sp{flex:1}
-.room-wrap{min-height:100svh;background:#EFE6EC}
+.room-wrap{min-height:100svh;background:#FACEDD}
 .room-wrap .m-page{max-width:480px;margin:0 auto;box-shadow:0 0 0 1px var(--border)}
 .room-pick{max-width:440px;margin:0 auto;min-height:100svh;padding:40px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
 .room-pick .btn{width:100%}
@@ -71,7 +73,7 @@ a{color:var(--brand)}a:hover{color:#7A004A}
 .mascot-face{border-radius:50%;object-fit:cover;flex:none;background:var(--brand-soft)}
 .mascot-banner{width:100%;aspect-ratio:1200/675;object-fit:cover;border-radius:20px;display:block}
 /* Main actions stay pinned to the bottom of the screen (thumb reach) while content above scrolls. */
-.actions{position:sticky;bottom:-28px;margin:0 -22px -28px;padding:14px 22px 28px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(rgba(255,248,251,0),var(--screen-bg) 14px)}
+.actions{position:sticky;bottom:-28px;margin:0 -22px -28px;padding:14px 22px 28px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(rgba(255,244,250,0),var(--screen-bg) 14px)}
 .pill{background:#fff;border-radius:999px;padding:6px 12px;font-size:17px;font-weight:600;color:var(--red-text)}
 .recording{box-shadow:0 0 0 14px var(--red-bg)!important;background:var(--red)!important;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 22px var(--red-bg)}}
@@ -91,13 +93,13 @@ a{color:var(--brand)}a:hover{color:#7A004A}
 /* phone layout: one full-screen device at a time, tabs on top, actions at the bottom */
 .m-page{position:relative;height:100vh;height:100svh;display:flex;flex-direction:column;overflow:hidden;background:var(--screen-bg)}
 .m-top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;padding-top:max(10px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--border)}
-.m-tabs{flex:1;display:flex;background:#F3ECF0;border-radius:14px;padding:4px;gap:4px}
+.m-tabs{flex:1;display:flex;background:#FDE7F2;border-radius:14px;padding:4px;gap:4px}
 .m-tab{flex:1;min-height:42px;border:0;border-radius:11px;background:transparent;font-size:15px;font-weight:700;color:var(--text-2);position:relative}
 .m-tab.on{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .m-dot{position:absolute;top:8px;right:12px;width:9px;height:9px;border-radius:50%;background:var(--red)}
 .m-menu{min-height:42px;padding:0 12px;border-radius:12px;border:1.5px solid var(--guardian);background:var(--guardian-soft);color:var(--guardian);font-size:14px;font-weight:700;flex:none}
 .m-hint{font-size:13px;line-height:1.35;color:var(--text-2);padding:6px 14px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px}
-.m-sheet{position:absolute;z-index:5;left:0;right:0;top:58px;max-height:calc(100svh - 58px);overflow-y:auto;background:#F6EEF3;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 24px rgba(0,0,0,.18)}
+.m-sheet{position:absolute;z-index:5;left:0;right:0;top:58px;max-height:calc(100svh - 58px);overflow-y:auto;background:#FFF4FA;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 24px rgba(0,0,0,.18)}
 .phone.m{flex:1;min-height:0;width:100%;height:auto;border:0;border-radius:0}
 .phone.m .scr{padding-bottom:max(20px,env(safe-area-inset-bottom))}
 .m-toast{position:fixed;z-index:6;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:0 16px;border:0;border-radius:16px;background:#1F1A24;color:#fff;font-size:15px;font-weight:600;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.3)}
@@ -112,3 +114,23 @@ a{color:var(--brand)}a:hover{color:#7A004A}
   .phone{border-width:6px;border-radius:36px}
 }
 @media (prefers-reduced-motion:reduce){.recording{animation:none}.knob{transition:none}}
+
+/* MoMo-style list row: coloured icon left, label, ">" right, thin divider between rows. */
+.chev{margin-left:auto;color:#B8A8B1;flex:none;display:inline-flex}
+.list{background:#fff;border:1px solid var(--border);border-radius:24px;overflow:hidden;display:flex;flex-direction:column}
+.list>.row{display:flex;align-items:center;gap:14px;min-height:76px;padding:12px 16px;border:0;background:#fff;text-align:left;font-size:21px;font-weight:600;color:var(--text)}
+.list>.row+.row{border-top:1px solid var(--border)}
+.add-circle{border-radius:50%;border:2px dashed var(--brand);color:var(--brand);background:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.face{border-radius:50%;overflow:hidden;flex:none;background:var(--brand-soft);display:block}
+.face svg{display:block;width:100%;height:100%}
+.amount-words{font-size:17px;font-weight:600;color:var(--brand-icon)}
+/* Chibi: runs back and forth on waiting screens; points at the headline on the invite screen. */
+.chibi-run{position:absolute;left:-8px;bottom:56px;width:118px;z-index:2;animation:chibiRun 2.4s ease-in-out infinite;pointer-events:none}
+.chibi-run img{width:100%;display:block;animation:chibiFlip 2.4s steps(1) infinite, chibiHop .3s ease-in-out infinite alternate}
+@keyframes chibiRun{0%,100%{left:-8px}50%{left:calc(100% - 110px)}}
+@keyframes chibiFlip{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+@keyframes chibiHop{to{translate:0 -8px}}
+.chibi-point{width:150px;display:block;margin:-8px auto -6px;animation:chibiBob 1.6s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes chibiBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
+.chibi-mini{width:56px;height:56px;object-fit:contain;flex:none;animation:chibiBob 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.chibi-run,.chibi-run img,.chibi-point,.chibi-mini{animation:none}}

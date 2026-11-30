@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as I from './icons'
 
-export const SPLASH_MS = 1100
+export const SPLASH_MS = 1300
 
 type Splash = { title: string; sub: string; icon: ReactNode }
+
+// The team's own chibi mascot running back and forth along the bottom of a waiting screen.
+export const ChibiRun = () => (
+  <div className="chibi-run" aria-hidden="true"><img src="/chibi-chay.webp" alt="" width={118} height={97} /></div>
+)
 
 // A short MoMo-style loading screen before a regular feature opens. Urgent screens (alerts, calls) never use it.
 export function useSplash() {
@@ -32,6 +37,7 @@ export function useSplash() {
         <p className="splash-sub">{splash.sub}</p>
         <div className="splash-track"><span style={{ animationDuration: `${SPLASH_MS}ms` }} /></div>
       </div>
+      <ChibiRun />
       <svg className="splash-wave" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 30 C 90 0, 160 60, 260 30 S 400 10, 400 10 V120 H0 Z" fill="#FCE4F1" />
         <path d="M0 50 C 100 20, 200 80, 300 45 S 400 40, 400 40 V120 H0 Z" fill="#F9D6E8" />
