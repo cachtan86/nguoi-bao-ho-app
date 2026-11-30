@@ -43,5 +43,5 @@ export const nhanDien = (giao_dich: GiaoDich, anh?: Anh, xung_ho = 'Mẹ') =>
   call<NhanDien>({ task: 'nhan_dien', giao_dich, xung_ho, ...(anh ? { anh } : {}) }, anh ? 40000 : 15000)
 export const hoiLai = (giao_dich: GiaoDich, cau_tra_loi_tho: string[], bo_cau_hoi: QuestionSet, chi_hoi: number[], xung_ho = 'Mẹ') =>
   call<HoiLai>({ task: 'hoi_lai', giao_dich, cau_tra_loi_tho, bo_cau_hoi, chi_hoi, xung_ho })
-export const tomTat = (giao_dich: GiaoDich, scenarios: string[], ket_qua_ai_2: { cau_tra_loi: string[] } | null, xung_ho = 'Mẹ') =>
-  call<TomTat>({ task: 'tom_tat', giao_dich, scenarios, ket_qua_ai_2, xung_ho })
+export const tomTat = (giao_dich: GiaoDich, scenarios: string[], ket_qua_ai_2: { cau_tra_loi: string[] } | null, level: 'Vang' | 'Do' = 'Do', xung_ho = 'Mẹ') =>
+  call<TomTat>({ task: 'tom_tat', giao_dich, scenarios, ket_qua_ai_2, level, xung_ho })

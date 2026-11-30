@@ -15,7 +15,7 @@ const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com', 'updates.pus
 const PUSH_SUFFIXES = ['.push.apple.com', '.notify.windows.com', '.push.services.mozilla.com']
 
 export function room(v: unknown): string {
-  if (typeof v !== 'string' || !/^[0-9]{4,6}$/.test(v)) throw new HttpError(400, 'Mã phòng không hợp lệ')
+  if (typeof v !== 'string' || !/^[a-z0-9]{4,16}$/.test(v)) throw new HttpError(400, 'Mã phòng không hợp lệ')
   return v
 }
 export function role(v: unknown): Role {

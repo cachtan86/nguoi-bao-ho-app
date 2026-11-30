@@ -18,13 +18,15 @@ export type Link = 'connecting' | 'online' | 'local' | 'offline'
 
 export function readRoom(): { code: string; role: Role | null } | null {
   const q = new URLSearchParams(location.search)
-  const code = (q.get('phong') ?? '').replace(/\D/g, '').slice(0, 6)
+  // Room codes: 12 random letters/digits since 30/11 (older 5-digit links still open).
+  const code = (q.get('phong') ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16)
   if (!code) return null
   const v = q.get('vai')
   return { code, role: v === 'me' || v === 'lan' ? v : null }
 }
 
-export const newCode = () => String(Math.floor(1000 + Math.random() * 9000)) + String(Math.floor(Math.random() * 10))
+const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
 export const roomUrl = (code: string, role?: Role) =>
   `${location.origin}${location.pathname}?phong=${code}${role ? `&vai=${role}` : ''}`
 

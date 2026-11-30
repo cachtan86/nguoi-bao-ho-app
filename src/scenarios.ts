@@ -76,7 +76,7 @@ export const TX_CLEAN: Tx = {
 }
 
 // The three one-tap demos from G2-05 (G2-05_MockScenarios_3Buttons_Son.json). Inputs only; every result comes from the AI.
-export type Demo = { id: 'cong_an' | 'dau_tu' | 'nguoi_quen'; label: string; tx: Tx; answers: string[] }
+export type Demo = { id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen'; label: string; tx: Tx; answers: string[] }
 
 export const DEMOS: Demo[] = [
   {
@@ -91,6 +91,12 @@ export const DEMOS: Demo[] = [
     },
     // Answers to the investment question set (lãi cao / giục chuyển / đừng nói với Lan / dặn cách trả lời).
     answers: ['Có, họ nói lãi 15% một tháng, chắc chắn có lời', 'Không, tôi tự muốn góp thôi', 'Không, Lan biết chuyện này mà', 'Không có ai dặn gì'],
+  },
+  // Added 30/11 (review): a case with one sign only, so the demo shows AI-2 asking Mẹ the key question.
+  // A clean account, first transfer to this person and over Mẹ's daily limit; Mẹ answers yes → money held.
+  {
+    id: 'hoi_lai', label: 'Trợ lý hỏi lại', tx: TX_CLEAN,
+    answers: ['Không', 'Không', 'Có, họ đang giữ máy chỉ tôi bấm từng bước', 'Không'],
   },
   {
     id: 'nguoi_quen', label: 'Chuyển cho người quen',
@@ -109,7 +115,7 @@ export const ASK_SAMPLES = {
 } as const
 
 export const SCENARIO_LABEL: Record<string, string> = {
-  ep_khan_cap: 'Giục gấp', doa_phap_ly: 'Dọa pháp lý', hua_loi_nhuan: 'Hứa lãi cao', giu_bi_mat: 'Dặn giữ bí mật', du_cai_file: 'Dụ cài app',
+  ep_khan_cap: 'Giục gấp', doa_phap_ly: 'Dọa pháp lý', hua_loi_nhuan: 'Hứa lãi cao', giu_bi_mat: 'Dặn giữ bí mật', du_cai_file: 'Dụ cài app', link_gia: 'Link thanh toán giả', gia_nguoi_than: 'Giả người thân',
 }
 
 // Amount in words under the number (Huy 30/11): many older users misread long digit strings.

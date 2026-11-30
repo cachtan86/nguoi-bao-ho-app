@@ -13,7 +13,7 @@ import { enablePush, pushState, refreshPush, sendPush, type PushState } from './
 // Last room and role on this device, so the app opened from the home screen goes straight back to it.
 const LAST = 'nbh-last-room'
 export function lastRoom(): { code: string; role: Role } | null {
-  try { const v = JSON.parse(localStorage.getItem(LAST) ?? 'null'); return v && /^[0-9]{4,6}$/.test(v.code) && (v.role === 'me' || v.role === 'lan') ? v : null } catch { return null }
+  try { const v = JSON.parse(localStorage.getItem(LAST) ?? 'null'); return v && /^[a-z0-9]{4,16}$/.test(v.code) && (v.role === 'me' || v.role === 'lan') ? v : null } catch { return null }
 }
 
 const ROLE_NAME: Record<Role, string> = { me: 'Máy Mẹ', lan: 'Máy Lan' }

@@ -23,6 +23,17 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 
 Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông báo một lần, rồi dù đã tắt app: máy Lan nhận “Mẹ cần bạn ngay” (nằm yên tới khi bấm, rung mạnh trên Android), máy Mẹ nhận lời nhắn, lời mời và cuộc gọi của Lan; bấm thông báo là mở đúng màn hình. Cài được lên màn hình chính như app (iPhone: Chia sẻ → “Thêm vào MH chính”, cần iOS 16.4 trở lên để nhận thông báo). Lời mời gửi qua Zalo/tin nhắn bằng bảng chia sẻ của điện thoại. Gọi thật (điền số điện thoại trong “Bảng thử” thì nút Gọi mở trình gọi của điện thoại; để trống thì cuộc gọi chỉ mô phỏng), số tiền đọc bằng chữ dưới con số, chọn người nhận tin bằng ảnh khuôn mặt, chibi chạy ở màn chờ, 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
 
+### Cập nhật 30/11 theo file góp ý "Việc cần cải thiện trước khi nộp"
+
+- **7 kịch bản AI-1:** thêm *Link thanh toán giả* và *Giả người thân* (con/cháu đổi số, mượn tiền); *Dụ cài app* chỉ còn cài ứng dụng lạ và đòi OTP. Code chỉ giữ *Link thanh toán giả* khi nội dung có link thật.
+- **Hai mức báo cho Lan:** "Cần gọi ngay" chỉ khi có giao dịch đang bị giữ hoặc đã chuyển; Mẹ chỉ nhận tin lạ thì "Cần để ý". Lời khuyên cho Lan theo đúng tình huống, kèm câu gợi ý của AI-3 (AI-3 biết mức thật, ở mức Vàng chỉ hỏi thăm).
+- **Kẻ giả người thân:** máy Mẹ ghi "Gọi Lan bằng số cũ đã lưu, đừng gọi số trong tin"; máy Lan ghi "Có người đang giả làm bạn để nhắn Mẹ".
+- **Không màn nào kẹt:** màn chờ Lan có "Không chờ nữa" (quá 2 phút tự về màn giữ tiền); màn Trợ lý có "Về trang chính"; màn hỏi lại có "Hủy chuyển"; màn Trợ lý đang xem có "Thôi, về trang chính".
+- **Máy Lan có lịch sử cảnh báo** kèm kết quả cuối (ví dụ "Lan báo an toàn · Mẹ đã chuyển 4,9 triệu").
+- **Bảng thử:** thêm nút 1 chạm "Trợ lý hỏi lại" (đi qua AI-2); nút kịch bản QR mở thẳng màn chuyển tiền; "Dùng ảnh mẫu" gửi ảnh thật (`public/samples/tin-nhan-mau.jpg`).
+- **Bảo mật bản demo:** mã phòng 12 ký tự ngẫu nhiên; số điện thoại chỉ nằm trên máy đã nhập, không gửi qua phòng.
+- **Bảng chấm 30 ca trên AI thật** (10 ca bình thường dễ báo nhầm + 20 ca lừa): bắt đúng 20/20, báo nhầm 0/10, đúng mức 27/30 (G2-08, `eval_30_ca.mjs`).
+
 ## Công nghệ
 
 | Phần | Dùng gì |
@@ -95,7 +106,7 @@ src/
   Splash.tsx, QrScanner.tsx, useSpeech.ts, useRecorder.ts, speak.ts, image.ts, icons.tsx, styles.css
 supabase/functions/
   ai/core.ts       logic hàm AI (tính mức, làm sạch từ, gọi Gemini)   ai/index.ts   điểm vào
-  ai/core.test.ts  17 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
+  ai/core.test.ts  18 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
   _shared/prompts.json   3 system prompt + 11 ca test (chép từ G1-03)
   push/core.ts     kiểm tra đầu vào, mẫu câu thông báo cố định        push/index.ts  lưu đăng ký, gửi thông báo
   push/core.test.ts  5 test (không cần mạng, không cần khóa)
@@ -116,7 +127,7 @@ Một địa chỉ, 3 việc (`POST /functions/v1/ai`):
 
 - Mức Xanh/Vàng/Đỏ, việc thay từ khó, và việc bỏ “ép khẩn cấp” khi lời nhắn không có chữ giục giã đều do **code** làm, không tin AI tự trả. Chỉ hỏi 1 câu thì: Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
 - Gọi Gemini: model chính với khóa chính; hết lượt (429) thì khóa dự phòng (project khác). Model chính lỗi hoặc chưa trả lời sau 2,5 giây thì gọi song song model dự phòng, bên nào trả lời trước thì dùng. Mỗi model tối đa 9 giây (ảnh: gấp đôi). Trường `model` cho biết model nào đã trả lời.
-- Chặn dồn dập 30 lần/phút mỗi IP, giới hạn kích thước ảnh.
+- Chặn dồn dập 30 lần/phút mỗi IP, giới hạn kích thước ảnh. Gemini dùng gói miễn phí (không phát sinh tiền); hết lượt thì app dùng quy tắc có sẵn.
 
 Test (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`
 
@@ -159,6 +170,6 @@ npx vercel deploy --prod --build-env VITE_SUPABASE_URL=https://<mã project>.sup
 ## Bảo mật
 
 - Khóa Gemini và khóa VAPID riêng chỉ nằm ở Supabase Secrets, không có trong mã nguồn web, không có trong file nén này.
-- Thông báo đẩy (bản demo): mã phòng 5 số là thứ duy nhất nối 2 máy. Ai biết mã phòng có thể đăng ký nhận hoặc gửi các **mẫu câu cố định** cho phòng đó; thông báo không chứa tên, số tiền hay số tài khoản. Bản thật gắn với tài khoản MoMo đã đăng nhập.
+- Thông báo đẩy (bản demo): mã phòng (12 chữ và số ngẫu nhiên từ 30/11) là thứ duy nhất nối 2 máy. Ai biết mã phòng có thể đăng ký nhận hoặc gửi các **mẫu câu cố định** cho phòng đó; thông báo không chứa tên, số tiền hay số tài khoản. Bản thật gắn với tài khoản MoMo đã đăng nhập.
 - `.env`, `.env.local`, `supabase/functions/.env` nằm trong `.gitignore` và `.vercelignore`; chỉ có các file `.env.example` (không chứa giá trị thật).
 - Con không xem được số dư hay lịch sử của bố mẹ; chỉ nhận tin khi có dấu hiệu lừa. Ảnh chỉ gửi cho AI khi bố mẹ chọn. Dữ liệu gửi Gemini gói miễn phí có thể được Google dùng để cải thiện dịch vụ, app có ghi chú điều này.

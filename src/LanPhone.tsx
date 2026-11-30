@@ -34,7 +34,8 @@ function Brief({ d }: { s: State; d: Derived }) {
       <img src="/chibi-dung.webp" alt="" className="chibi-mini" width={56} height={56} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <p className="mu" style={{ fontSize: 16, color: 'var(--green)', fontWeight: 700 }}>Lời khuyên từ trợ lý AI</p>
-        <p style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.4 }}>{d.lanAdvice}</p>
+        <p style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.4 }}>{d.lanAdvice.act}</p>
+        {d.lanAdvice.say && <p style={{ fontSize: 17, lineHeight: 1.45, color: 'var(--text)' }}>Có thể nói: “{d.lanAdvice.say}”</p>}
       </div>
     </div>
     <button className="btn o" aria-expanded={open} onClick={() => setOpen(!open)} style={{ minHeight: 52 }}>
@@ -114,11 +115,26 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'home':
       return (<><Header />
         <div className="scr">
-          <div className="card ctr" style={{ padding: '28px 20px', gap: 12 }}>
-            <ChibiHero size={130} />
-            <p className="t2" style={{ fontSize: 22 }}>Mẹ đang an toàn</p>
-            <p className="mu">{d.histText}</p>
-          </div>
+          {d.lanHistory.length === 0 ? (
+            <div className="card ctr" style={{ padding: '28px 20px', gap: 12 }}>
+              <ChibiHero size={130} />
+              <p className="t2" style={{ fontSize: 22 }}>Mẹ đang an toàn</p>
+              <p className="mu">Chưa có cảnh báo nào</p>
+            </div>
+          ) : (
+            <div className="card" style={{ gap: 0, padding: '14px 16px' }}>
+              <p className="t2" style={{ fontSize: 19, marginBottom: 6 }}>Hôm nay · {d.lanHistory.length} cảnh báo</p>
+              {d.lanHistory.map((h) => (
+                <div key={h.id} className="hist-row">
+                  <span className="hist-dot" style={{ background: h.level === 'strong' ? 'var(--red)' : 'var(--yellow)' }} aria-hidden="true" />
+                  <div style={{ minWidth: 0 }}>
+                    <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35 }}>{h.title}</p>
+                    <p className="mu" style={{ fontSize: 15 }}>{h.time} · {h.outcome}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>Người Bảo Hộ · Bật</p></div>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--green)' }} aria-label="Đang bật" /></div>
           {s.blockedList.length > 0 && (
@@ -153,8 +169,8 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'mild':
       return (<>
         <div className="hdr alert-hdr" style={{ background: 'var(--yellow-bg)', color: 'var(--yellow-text)' }} role="status">
-          <p className="alert-kicker"><I.Exclaim size={18} />Cần để ý</p>
-          <p className="alert-title">Có điều lạ ở Mẹ</p>
+          <p className="alert-kicker"><I.Exclaim size={18} />{d.alertKicker}</p>
+          <p className="alert-title">{d.alertTitle}</p>
         </div>
         <div className="scr">
           <Brief s={s} d={d} />

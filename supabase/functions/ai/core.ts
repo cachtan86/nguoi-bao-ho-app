@@ -4,7 +4,8 @@ import prompts from '../_shared/prompts.json' with { type: 'json' }
 
 export const LEVELS = ['Xanh', 'Vang', 'Do'] as const
 export type Level = (typeof LEVELS)[number]
-export const SCENARIOS = ['ep_khan_cap', 'doa_phap_ly', 'hua_loi_nhuan', 'giu_bi_mat', 'du_cai_file'] as const
+// link_gia and gia_nguoi_than added 30/11 (review: fake EVN payment link was tagged 'Dụ cài app'; fake child was missed).
+export const SCENARIOS = ['ep_khan_cap', 'doa_phap_ly', 'hua_loi_nhuan', 'giu_bi_mat', 'du_cai_file', 'link_gia', 'gia_nguoi_than'] as const
 const VALID = new Set<string>(SCENARIOS)
 const ANSWERS = new Set(['Co', 'Khong', 'KhongRo'])
 export const QUESTION_SETS = prompts.ai_2_hoi_thoai_muc_vang.bo_cau_hoi
@@ -61,8 +62,11 @@ const URGENCY = /\b(gap|ngay|lap tuc|phut|hom nay|co han|khan cap|het han|lien)\
 export function deaccent(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 }
+// link_gia only when the text really contains a link (http, www or a domain name).
+const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|vn|net|org|top|xyz|info|site|online|link|cc|me|io|app|shop|club|vip)\b)/
 export function keepEvidenced(scenarios: string[], text: string): string[] {
-  return scenarios.filter((s) => s !== 'ep_khan_cap' || URGENCY.test(deaccent(text)))
+  const t = deaccent(text)
+  return scenarios.filter((s) => (s !== 'ep_khan_cap' || URGENCY.test(t)) && (s !== 'link_gia' || LINK.test(t)))
 }
 
 export class HttpError extends Error {
@@ -267,7 +271,9 @@ export async function tomTat(body: Record<string, unknown>, env: Env, f: Fetch) 
   const ketQuaAi2 = k2 && typeof k2 === 'object' && Array.isArray((k2 as Record<string, unknown>).cau_tra_loi)
     ? { cau_tra_loi: ((k2 as Record<string, unknown>).cau_tra_loi as unknown[]).filter((a) => ANSWERS.has(a as string)).slice(0, QUESTIONS.length) }
     : null
-  const payload = { level: 'Do', scenarios, so_tien: gd.so_tien, nguoi_nhan: gd.nguoi_nhan, ket_qua_ai_2: ketQuaAi2, nguon: gd.nguon, noi_dung: gd.noi_dung, xung_ho: xungHo }
+  // Mức thật: 'Vang' khi Mẹ chỉ nhận tin lạ (AI-3 hỏi thăm, không kết luận lừa đảo); mặc định 'Do'.
+  const level = body.level === 'Vang' ? 'Vang' : 'Do'
+  const payload = { level, scenarios, so_tien: gd.so_tien, nguoi_nhan: gd.nguoi_nhan, ket_qua_ai_2: ketQuaAi2, nguon: gd.nguon, noi_dung: gd.noi_dung, xung_ho: xungHo }
   const { out, ms, model } = await callGemini(prompts.ai_3_tom_tat_nguoi_bao_ho.system_prompt, payload, env, f)
   const fields = ['chuyen_gi', 'dau_hieu', 'nen_noi', 'tom_tat_2_cau'] as const
   if (!fields.every((k) => typeof out[k] === 'string' && (out[k] as string).trim())) throw new HttpError(502, 'Trợ lý trả lời không đúng dạng, thử lại nhé.')

@@ -7,7 +7,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 - Chạy thử: `npm run dev` → http://localhost:5173 (Chrome)
 - Build: `npm run build` (gồm `tsc -b`, phải hết lỗi kiểu)
-- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 17 test, tất cả phải đạt.
+- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 18 test, tất cả phải đạt.
 - Test hàm push (không cần mạng): `cd supabase/functions/push` rồi `deno test --no-lock --allow-env --allow-read core.test.ts`. Hiện có 5 test.
 - Thử 2 máy trên 1 máy tính: mở 2 tab `http://localhost:5173/?phong=12345`, một tab vai Mẹ, một tab vai Lan (nối qua BroadcastChannel).
 
@@ -19,6 +19,8 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
   - Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi.
   - 1 dấu hiệu: hỏi đúng 1 câu. Trả lời Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
   - Ở mức Vàng, "Vẫn chuyển" chỉ mở sau 10 phút hoặc khi Mẹ đã nói chuyện với Lan.
+  - Báo Lan: "Cần gọi ngay" chỉ khi có giao dịch đang bị giữ/đã chuyển; Mẹ chỉ nhận tin lạ (Hỏi Trợ lý) thì "Cần để ý".
+  - AI-1 có 7 kịch bản (thêm `link_gia`, `gia_nguoi_than` ngày 30/11). Đổi danh sách thì sửa cả `prompts.json`, `core.ts`, `SCENARIO_LABEL` và chạy lại `eval_30_ca.mjs`.
   - Muốn đổi các quy tắc này thì hỏi nhóm trước.
 - `supabase/functions/_shared/prompts.json` chép từ G1-03. Sửa prompt thì chạy lại test và `smoke.ts`.
 
@@ -44,8 +46,8 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 ## Sau mỗi lần sửa code
 
-1. `npm run build`, 17 test hàm AI và 5 test hàm push đều đạt.
-2. Thử lại 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
+1. `npm run build`, 18 test hàm AI và 5 test hàm push đều đạt.
+2. Thử lại 4 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Trợ lý hỏi lại, Chuyển cho người quen) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
 3. Cập nhật `README.md` nếu đổi thư viện, phiên bản hoặc tính năng.
 4. Nhắc nhóm đóng gói lại zip ở `FintechAI_ImagineWorkspace/03_GiaiDoan3_Launch/G3-04_SourceCode_README/` (bỏ `node_modules`, `.env*` trừ `.env.example`, `.vercel`, `supabase/.temp`, `.claude`).
 

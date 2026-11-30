@@ -210,3 +210,12 @@ Deno.test('rate limit per IP', async () => {
   assertEquals(statuses.slice(0, 30).every((s) => s === 200), true)
   assertEquals(statuses[30], 429)
 })
+
+Deno.test('new scenarios (30/11): link_gia needs a real link; gia_nguoi_than counts toward the level', () => {
+  assertEquals(keepEvidenced(['link_gia', 'ep_khan_cap'], 'Thanh toan ngay tai http://evn-thanhtoan.top'), ['link_gia', 'ep_khan_cap'])
+  assertEquals(keepEvidenced(['link_gia'], 'Me thanh toan tien dien qua app'), [])
+  assertEquals(keepEvidenced(['link_gia'], 'vao evn-thanhtoan.top de dong tien'), ['link_gia'])
+  assertEquals(levelAI1(['gia_nguoi_than'], null), 'Vang')
+  assertEquals(levelAI1(['gia_nguoi_than', 'giu_bi_mat'], null), 'Do')
+  assertEquals(levelAI1(['link_gia', 'bogus'], null), 'Vang')
+})

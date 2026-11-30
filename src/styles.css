@@ -163,3 +163,8 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .alert-hdr{gap:4px;padding:28px 24px 24px}
 .alert-kicker{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.92}
 .alert-title{font-family:'Momo Trust Display','Momo Trust Sans',Outfit,system-ui,sans-serif;font-size:30px;line-height:1.2}
+
+/* Lan's alert history */
+.hist-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
+.hist-row+.hist-row{border-top:1px solid var(--border)}
+.hist-dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}

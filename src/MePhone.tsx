@@ -108,6 +108,12 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
   const splash = useSplash()
   // Anything that moves Mẹ off the home screen (a demo, an alert, a call) drops a pending splash.
   useEffect(() => { if (s.me !== 'home') splash.cancel() }, [s.me])
+  // Never stuck on "Lan đang xem lại…": after 2 minutes go back to the money on hold.
+  useEffect(() => {
+    if (s.me !== 'wait') return
+    const t = window.setTimeout(a.stopWaiting, 120_000)
+    return () => clearTimeout(t)
+  }, [s.me])
 
   // Lan's message on the hold screen is also read aloud, in case Mẹ is looking away while on the phone.
   useEffect(() => { if (s.me === 'hold' && s.lanMsg) speak(x(LAN_NUDGE)) }, [s.me, s.lanMsg])
@@ -143,6 +149,17 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     }
   }
 
+  // "Dùng ảnh mẫu" sends a real screenshot (public/samples) through the same photo path as Mẹ's own pictures,
+  // so the AI really reads the image (review 30/11: the sample used to send text only).
+  const askSamplePhoto = async () => {
+    try {
+      const blob = await (await fetch('/samples/tin-nhan-mau.jpg')).blob()
+      a.ask({ kind: 'anh', image: await prepareImage(new File([blob], 'tin-nhan-mau.jpg', { type: blob.type || 'image/jpeg' })) })
+    } catch {
+      a.ask({ kind: 'anhMau' })
+    }
+  }
+
   const sayPerm = (i: number) => {
     if (s.say === i) { stopSpeaking(); a.setSay(-1); return }
     a.setSay(i)
@@ -156,7 +173,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
   const readAloud = () => {
     if (s.readOn) { stopSpeaking(); a.setReadOn(false); return }
     a.setReadOn(true)
-    const adv = askScenarios.includes('du_cai_file') ? 'Mẹ đừng bấm, đừng cài.' : 'Mẹ đừng chuyển tiền.'
+    const adv = askScenarios.includes('gia_nguoi_than') ? 'Mẹ đừng chuyển tiền. Mẹ gọi Lan bằng số cũ đã lưu, đừng gọi số trong tin.'
+      : askScenarios.includes('link_gia') ? 'Mẹ đừng bấm link, đừng thanh toán.'
+      : askScenarios.includes('du_cai_file') ? 'Mẹ đừng bấm, đừng cài.' : 'Mẹ đừng chuyển tiền.'
     speak(x(`Có dấu hiệu lừa đảo. ${s.askAi.r?.reason ?? askPills.join(', ')} ${adv}`), () => a.setReadOn(false))
   }
 
@@ -435,7 +454,10 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span style={{ flex: 'none', marginTop: 1 }}><I.Alert size={22} /></span>
             <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{x('Nếu có người đang chỉ Mẹ bấm gì, Mẹ dừng lại và gọi Lan.')}</span></div>
           <div className="sp" />
-          <div className="actions"><CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction></div>
+          <div className="actions">
+            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+            <button className="btn t" onClick={a.meCancel} disabled={!!s.demo}>Hủy chuyển</button>
+          </div>
         </div>
       </>)
 
@@ -494,7 +516,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           {(speech.error || s.askAi.st === 'error') && <p className="err">{speech.error ?? x(`${s.askAi.err} Mẹ thử lại nhé.`)}</p>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, color: 'var(--text-2)' }}>Bản thử:</span>
-            <button className="seg" onClick={() => a.ask({ kind: 'anhMau' })}>Dùng ảnh mẫu</button>
+            <button className="seg" onClick={() => void askSamplePhoto()}>Dùng ảnh mẫu</button>
             <button className="seg" onClick={() => a.ask({ kind: 'linkMau' })}>Dùng link mẫu</button>
           </div>
           <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Con sẽ đọc ảnh, chữ Mẹ gửi. Mẹ đừng gửi mật khẩu, mã OTP nha.')}</p>
@@ -522,6 +544,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           : <img src="/mascot-face.webp" alt="" className="mascot-face" width={120} height={120} style={{ boxShadow: '0 0 0 14px var(--brand-soft)' }} />}
         <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Con đang đọc ảnh…' : x('Con đang xem giúp Mẹ…')}</p>
         <p className="mu">{x('Mẹ chờ chút nhé')}</p>
+        <div className="sp" />
+        <button className="btn t" onClick={a.cancelAsk} style={{ position: 'relative', zIndex: 3 }}>Thôi, về trang chính</button>
         <ChibiRun />
       </div>)
 
@@ -533,13 +557,22 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--red-text)' }}>Có dấu hiệu lừa đảo</span>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{askPills.map((p) => <span key={p} className="pill">{p}</span>)}</div>
           </div>
-          <p className="t1" style={{ fontSize: 30 }}>{askScenarios.includes('du_cai_file') ? <>Đừng bấm.<br />Đừng cài.</> : <>Đừng chuyển tiền.</>}</p>
+          <p className="t1" style={{ fontSize: 30 }}>{askScenarios.includes('gia_nguoi_than') ? <>Đừng chuyển tiền.</>
+            : askScenarios.includes('link_gia') ? <>Đừng bấm link.<br />Đừng thanh toán.</>
+            : askScenarios.includes('du_cai_file') ? <>Đừng bấm.<br />Đừng cài.</> : <>Đừng chuyển tiền.</>}</p>
+          {askScenarios.includes('gia_nguoi_than') && (
+            <div className="card" style={{ background: 'var(--yellow-bg)', border: 0, gap: 4 }}>
+              <p style={{ fontSize: 19, fontWeight: 700, color: 'var(--yellow-text)' }}>{x('Gọi Lan bằng số cũ đã lưu')}</p>
+              <p className="mu" style={{ fontSize: 17 }}>Đừng gọi số trong tin nhắn.</p>
+            </div>
+          )}
           {s.askAi.r && <p className="mu">{s.askAi.r.reason}</p>}
           <button className="btn o" onClick={readAloud} aria-pressed={s.readOn} style={{ background: s.readOn ? 'var(--guardian-soft)' : '#fff', color: s.readOn ? 'var(--guardian)' : 'var(--text)' }}><I.Speaker size={22} />{s.readOn ? 'Đang đọc…' : 'Đọc to'}</button>
           <div className="sp" />
           <div className="actions">
             <div style={{ display: 'flex', justifyContent: 'center' }}><GuardianNote text={d.askNotifyText} /></div>
             <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+            <button className="btn t" onClick={a.meHome}>Về trang chính</button>
           </div>
         </div>
       </>)
@@ -581,6 +614,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'wait':
       return (<div className="scr ctr" style={{ paddingTop: 120, position: 'relative' }}>
         <Face who="Lan" size={96} /><p className="t2" style={{ marginTop: 12 }}>Lan đang xem lại…</p>
+        <p className="mu">{x('Mẹ chờ Lan chút nha')}</p>
+        <div className="sp" />
+        <button className="btn t" onClick={a.stopWaiting} style={{ position: 'relative', zIndex: 3 }}>Không chờ nữa</button>
         <ChibiRun />
       </div>)
 

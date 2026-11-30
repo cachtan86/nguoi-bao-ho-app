@@ -13,7 +13,8 @@ async function fakeSub(endpoint = 'https://fcm.googleapis.com/fcm/send/abc123') 
 
 Deno.test('room and role checks', () => {
   assertEquals(room('12345'), '12345')
-  for (const bad of ['12', 'abcde', '1234567', 12345, '12345;drop']) assertThrows(() => room(bad), HttpError)
+  assertEquals(room('k7m2p9x4qtw3'), 'k7m2p9x4qtw3')
+  for (const bad of ['12', 'ABCDE', 'a'.repeat(17), 12345, '12345;drop', 'abc-def']) assertThrows(() => room(bad), HttpError)
   assertEquals(role('lan'), 'lan')
   assertThrows(() => role('admin'), HttpError)
 })
