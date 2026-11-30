@@ -50,7 +50,7 @@ export type State = {
   // Demo panel: pretend Lan will not pick up, applied when the hold screen comes up.
   noAnsPlan: boolean
   // Real calls: phone numbers typed in the demo panel. With a number, "Gọi" opens the phone's dialer.
-  mePhone: string; lanPhone: string; realCall: boolean
+  mePhone: string; lanPhone: string
 }
 
 const init = (): State => ({
@@ -58,7 +58,7 @@ const init = (): State => ({
   mb: 'home', cb: 'home', say: -1, t: [true, true, false], limit: 5, first: true, hold: true, report: true,
   verdict: null, adv: null, res: null, cd: 0, noAns: false, readOn: false, blocked: 0, warns: 0, hotline: false, blockedList: [],
   tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
-  backup: null, lanMsg: false, talked: false, noAnsPlan: false, mePhone: '', lanPhone: '', realCall: false,
+  backup: null, lanMsg: false, talked: false, noAnsPlan: false, mePhone: '', lanPhone: '',
 })
 
 // Same question sets the AI uses (from the G1-03 prompt file), so screen and AI never disagree.
@@ -576,8 +576,9 @@ export function useDemo() {
     }),
     setProfile: (honorific: string, userName: string) => upd({ honorific, userName: userName.slice(0, 20) }),
     setPhones: (mePhone: string, lanPhone: string) => upd({ mePhone: cleanPhone(mePhone), lanPhone: cleanPhone(lanPhone) }),
-    // The phone's dialer takes over the call; both screens show "đang gọi" so the flow can go on after it.
-    realCall: () => upd((p) => ({ me: 'inCall', con: 'inCall', mb: p.me === 'inCall' ? p.mb : p.me, cb: p.con === 'inCall' ? p.cb : p.con, talked: true, realCall: true })),
+    // A real call happened in the phone's dialer (the page came back after being hidden): no fake call screen,
+    // the flow just moves on to what follows a call (Lan picks the outcome, Mẹ waits for her advice).
+    afterRealCall: () => upd((p) => ({ talked: true, ...(p.ctx && p.con !== 'home' && p.con !== 'done' && p.con !== 'outcome' ? { con: 'outcome' as ConScreen, me: 'wait' as MeScreen, mb: p.me, cb: p.con } : {}) })),
     toBackup: () => upd({ me: 'backup' }),
     invite: () => upd({ con: 'waiting', me: 'invite' }),
     later: () => upd({ con: 'start', me: 'idle' }),
@@ -627,7 +628,7 @@ export function useDemo() {
     callHotline: () => upd({ hotline: true }),
     restoreCall: restore,
     pickUp: () => upd({ me: 'inCall', con: 'inCall', talked: true }),
-    endCall: () => upd((p) => ({ realCall: false, ...(p.ctx && p.cb !== 'home' && p.cb !== 'done' ? { con: 'outcome' as ConScreen, me: 'wait' as MeScreen } : { me: p.mb, con: p.cb }) })),
+    endCall: () => upd((p) => (p.ctx && p.cb !== 'home' && p.cb !== 'done' ? { con: 'outcome', me: 'wait' } : { me: p.mb, con: p.cb })),
     toggleReport: () => upd((p) => ({ report: !p.report })),
     scam: () => upd((p) => ({ con: 'done', verdict: 'scam', me: 'advice', adv: p.ctx === 'ask' ? 'del' : p.paid ? 'report' : 'cancel' })),
     safe: () => upd((p) => ({ con: 'done', verdict: 'safe', me: 'advice', adv: p.ctx === 'ask' || p.paid ? 'ok' : 'safe' })),

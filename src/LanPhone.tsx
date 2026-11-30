@@ -142,7 +142,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           <Brief s={s} d={d} title="Cảnh báo" color="var(--red)" />
           {s.noAns && <p className="mu" style={{ fontSize: 17, textAlign: 'center' }}>{s.backup ? `Đã quá 3 phút · Người Bảo Hộ đã báo thêm ${s.backup}` : 'Đã quá 3 phút · Mẹ chưa chọn người thứ hai để báo'}</p>}
           <div className="sp" />
-          <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.realCall} className="btn g" style={{ minHeight: 68, fontSize: 21 }}><I.Phone size={24} />Gọi Mẹ</CallAction>
+          <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.afterRealCall} className="btn g" style={{ minHeight: 68, fontSize: 21 }}><I.Phone size={24} />Gọi Mẹ</CallAction>
           {/* If the scammer keeps Mẹ on the line, a call cannot get through: put the words on her hold screen instead. */}
           {s.me === 'hold' && (s.lanMsg
             ? <p className="mu" style={{ textAlign: 'center', fontSize: 17, color: 'var(--green)', fontWeight: 700 }} aria-live="polite">Đã hiện và đọc to trên máy Mẹ</p>
@@ -159,7 +159,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
         <div className="scr">
           <Brief s={s} d={d} title="Cần để ý" color="var(--yellow-text)" />
           <div className="sp" />
-          <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Mẹ</CallAction>
+          <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Mẹ</CallAction>
           <button className="btn o" onClick={a.seen}>Đã xem</button>
         </div>
       </>)
@@ -186,14 +186,14 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'inCall':
       return (<div className="dark">
         <Avatar size={120} font={48} />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>{s.realCall ? 'Đang gọi qua điện thoại' : '00:42'}</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
         {s.ctx && (
           <div style={{ marginTop: 28, background: 'rgba(255,255,255,.1)', borderRadius: 18, padding: '14px 16px', textAlign: 'left', width: '100%' }}>
             <p style={{ fontSize: 16, color: '#E2D9E0' }}>Nên nói</p><p style={{ marginTop: 4, fontSize: 19, fontWeight: 600 }}>{d.sayText}</p>
           </div>
         )}
         <div className="sp" />
-        <CallBtn label={s.realCall ? 'Gọi xong' : 'Kết thúc'} bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
+        <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
       </div>)
 
     case 'outcome':

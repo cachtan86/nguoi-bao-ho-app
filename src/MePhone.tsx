@@ -31,10 +31,23 @@ export const CallBtn = ({ label, bg, onClick, children }: { label: string; bg: s
   </div>
 )
 
-// "Gọi": with a phone number from the demo panel it opens the phone's own dialer (a real call) and both screens
-// switch to "đang gọi"; without one it plays the on-screen call as before.
+// "Gọi": with a phone number from the demo panel it opens the phone's own dialer (a real call). The app keeps its
+// screen as it is (no fake call screen); once the page comes back after the call, onReal moves the flow on.
+// Cancelling the dialer's prompt never hides the page, so nothing changes then.
+const CALL_WINDOW_MS = 10 * 60 * 1000
+function watchRealCall(onDone: () => void) {
+  let left = false
+  const onVis = () => {
+    if (document.visibilityState === 'hidden') { left = true; return }
+    if (left) { stop(); onDone() }
+  }
+  const stop = () => { document.removeEventListener('visibilitychange', onVis); clearTimeout(t) }
+  const t = window.setTimeout(stop, CALL_WINDOW_MS)
+  document.addEventListener('visibilitychange', onVis)
+}
+
 export function CallAction({ phone, onSim, onReal, className, style, children }: { phone: string; onSim: () => void; onReal: () => void; className: string; style?: React.CSSProperties; children: React.ReactNode }) {
-  if (phone) return <a className={className} href={`tel:${phone}`} onClick={onReal} style={{ textDecoration: 'none', ...style }}>{children}</a>
+  if (phone) return <a className={className} href={`tel:${phone}`} onClick={() => watchRealCall(onReal)} style={{ textDecoration: 'none', ...style }}>{children}</a>
   return <button className={className} onClick={onSim} style={style}>{children}</button>
 }
 
@@ -283,7 +296,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span>Chuyển tiền<br /><span className="tile-sub">Quét mã QR để chuyển</span></span></button>
           <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: 'Gửi ảnh, link hay tin nhắn lạ, Trợ lý xem giúp ngay', icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
             <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi xem giúp</span></span></button>
-          <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
+          <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
             <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></CallAction>
           <div className="sp" />
           <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
@@ -389,7 +402,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span style={{ flex: 'none', marginTop: 1 }}><I.Alert size={22} /></span>
             <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{x('Nếu có người đang chỉ Mẹ bấm gì, Mẹ dừng lại và gọi Lan.')}</span></div>
           <div className="sp" />
-          <div className="actions"><CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction></div>
+          <div className="actions"><CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction></div>
         </div>
       </>)
 
@@ -407,7 +420,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="t1">Nên hỏi Lan trước</p><p className="mu">{d.yellowText}</p>
         {s.t[0] && <GuardianNote text={d.notifyText} />}
         <div className="sp" />
-        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
         <button className="btn o" onClick={a.meCancel}>Hủy chuyển</button>
         <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
         {d.stillLocked && <p className="mu" style={{ fontSize: 16 }}>{x('Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
@@ -427,7 +440,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>
         {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài MoMo…' : 'Gọi tổng đài MoMo'}</button>}
         <div className="sp" />
-        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
         <button className="btn rr" onClick={a.meCancel}>Hủy chuyển</button>
       </div>)
 
@@ -492,7 +505,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <div className="sp" />
           <div className="actions">
             <div style={{ display: 'flex', justifyContent: 'center' }}><GuardianNote text={d.askNotifyText} /></div>
-            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.realCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
           </div>
         </div>
       </>)
@@ -526,9 +539,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'inCall':
       return (<div className="dark">
         <Avatar ch="L" size={120} font={48} />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>{s.realCall ? 'Đang gọi qua điện thoại' : '00:42'}</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
         <div className="sp" />
-        <CallBtn label={s.realCall ? 'Gọi xong' : 'Kết thúc'} bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
+        <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
       </div>)
 
     case 'wait':
