@@ -2,10 +2,10 @@ import { useState } from 'react'
 import * as I from './icons'
 import { reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
 import { CallAction, CallBtn } from './MePhone'
+import { Face } from './Faces'
 
-const Avatar = ({ size, font, ring }: { size: number; font: number; ring?: boolean }) => (
-  <div className="av" style={{ width: size, height: size, background: 'var(--brand-soft)', color: 'var(--brand)', fontSize: font, boxShadow: ring ? '0 0 0 16px rgba(255,255,255,.08)' : undefined }}>M</div>
-)
+// Mẹ's photo everywhere on Lan's phone (AI-made portrait, see Faces.tsx).
+const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean }) => <Face who="Mẹ" size={size} ring={ring} />
 
 const Header = () => (<div className="hdr"><p className="sm">MoMo Gia Đình · Chào buổi {timeOfDay()},</p><p className="lg">Lan</p></div>)
 

@@ -519,7 +519,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'incoming':
       return (<div className="dark">
-        <Avatar ch="L" size={120} font={48} ring />
+        <Face who="Lan" size={120} ring />
         <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>{x('đang gọi Mẹ…')}</p>
         <div className="sp" />
         <div style={{ display: 'flex', gap: 72 }}>
@@ -530,7 +530,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'callOut':
       return (<div className="dark">
-        <Avatar ch="L" size={120} font={48} ring />
+        <Face who="Lan" size={120} ring />
         <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>Đang gọi…</p>
         <div className="sp" />
         <CallBtn label="Hủy cuộc gọi" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
@@ -538,7 +538,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'inCall':
       return (<div className="dark">
-        <Avatar ch="L" size={120} font={48} />
+        <Face who="Lan" size={120} />
         <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
         <div className="sp" />
         <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
@@ -553,7 +553,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'advice': {
       const adv = advice(s, d.amtShort)
       return (<div className="scr ctr" style={{ paddingTop: 72 }}>
-        <Avatar ch="L" size={104} font={42} />
+        <Face who="Lan" size={104} />
         <p className="t1">{x(adv.title)}</p><p className="mu">{x(adv.text)}</p>
         <div className="sp" />
         <button className="btn" onClick={a.advPrimary} style={{ background: adv.bg }}>{adv.pLabel}</button>

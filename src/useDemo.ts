@@ -87,7 +87,7 @@ export const HONORIFICS = ['mẹ', 'bố', 'bác', 'cô', 'chú', 'bà', 'ông',
 // People Mẹ can pick at setup as the second contact (sample phone book).
 export const BACKUPS = [
   { name: 'anh Nam', note: 'Con trai' },
-  { name: 'cô Hương', note: 'Em gái' },
+  { name: 'cháu Hương', note: 'Cháu gái' },
   { name: 'bác Tư', note: 'Hàng xóm' },
 ]
 
