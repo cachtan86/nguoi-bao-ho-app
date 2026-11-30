@@ -76,7 +76,7 @@ export function chooseQuestionSet(scenarios: string[]): QuestionSet {
   return scenarios.includes('hua_loi_nhuan') && !scenarios.includes('doa_phap_ly') ? 'dau_tu' : 'mac_dinh'
 }
 // Short labels (Huy 30/11): older users read little; the speaker button reads each one aloud.
-export const PERM_LABELS = ['Khi có dấu hiệu lừa đảo', 'AI hỏi lại rủi ro', 'Gửi ảnh Mẹ chọn']
+export const PERM_LABELS = ['Báo cho Lan', 'Trợ lý hỏi lại Mẹ', 'Gửi ảnh cho Lan']
 export const LIMITS = [2, 5, 10]
 const TODAY_SENT = 9.8
 const RULE_NOTE = 'Trợ lý mạng chậm, đang dùng quy tắc có sẵn'
@@ -245,7 +245,7 @@ export function derive(s: State) {
     doneText = 'Không cần làm gì thêm.'
   }
 
-  const histText = s.blocked > 0 ? `Hôm nay · đã chặn ${s.blocked} vụ` : s.warns > 0 ? `Hôm nay · ${s.warns} cảnh báo đã xem` : 'Chưa có cảnh báo nào'
+  const histText = s.blocked > 0 ? `Hôm nay · đã chặn ${s.blocked} vụ` : s.warns > 0 ? `Hôm nay · ${s.warns} cảnh báo đã xem` : 'Mọi thứ vẫn ổn nha'
   let holdText = s.t[0] ? 'Lan đã được báo và sẽ gọi Mẹ.' : 'Mẹ đã tắt báo Lan. Mẹ tự gọi Lan nhé.'
   if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài MoMo, hoặc tự hủy chuyển.'
   // Two or more signs together (MoMo's flag counts as one) hold the money straight away, no questions.

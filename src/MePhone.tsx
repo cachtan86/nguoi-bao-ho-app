@@ -227,7 +227,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         {PERM_LABELS.map((label, i) => (
           <div key={label} className="card row" style={{ gap: 12, padding: 14 }}>
             <button aria-label={`Đọc to: ${x(label)}`} onClick={() => sayPerm(i)}
-              style={{ width: 44, height: 44, flex: 'none', borderRadius: 14, border: 0, background: s.say === i ? 'var(--guardian)' : 'var(--guardian-soft)', color: s.say === i ? '#fff' : 'var(--guardian)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: 40, height: 40, flex: 'none', borderRadius: 13, border: 0, background: s.say === i ? 'var(--guardian)' : 'var(--guardian-soft)', color: s.say === i ? '#fff' : 'var(--guardian)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <I.Speaker size={20} /></button>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>{x(label)}</span>
@@ -236,7 +236,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <Switch on={s.t[i]} label={x(label)} onClick={() => a.flipPerm(i)} />
           </div>
         ))}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 0' }}><I.Lock size={22} /><span style={{ fontSize: 18, fontWeight: 700 }}>{x('Lan không xem được tiền của Mẹ.')}</span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 0' }}><I.Lock size={22} /><span style={{ fontSize: 18, fontWeight: 700 }}>{x('Lan không xem được ví của Mẹ')}</span></div>
         <div className="sp" />
         <button className="btn" onClick={() => { stopSpeaking(); a.toRules() }}>Tiếp tục</button>
       </div>)
@@ -269,7 +269,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'record':
       return (<div className="scr ctr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Ghi lời Mẹ dặn')}</p>
-        <p className="mu">{x('Mẹ bấm micro rồi đọc câu này')}</p>
+        <p className="mu">{x('Mẹ bấm micro rồi đọc câu này nha')}</p>
         <div className="card" style={{ background: 'var(--guardian-soft)', border: 0 }}><p style={{ fontSize: 20, lineHeight: 1.5 }}>{x(COMMITMENT)}</p></div>
         <div className="sp" />
         {rec.status !== 'done' ? (<>
@@ -298,17 +298,17 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<>{homeHeader}
         <div className="scr home">
           <div className="sp" />
-          <button className="tile big-tile" onClick={() => splash.open({ title: 'Chuyển tiền', sub: 'Quét mã QR, xem kỹ người nhận trước khi chuyển', icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: '#fff' }}><I.Send size={44} /></span> }, a.toQr)}>
+          <button className="tile big-tile" onClick={() => splash.open({ title: 'Chuyển tiền', sub: x('Mẹ nhớ xem kỹ người nhận nha'), icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: '#fff' }}><I.Send size={44} /></span> }, a.toQr)}>
             <span className="ic" style={{ background: 'var(--brand)', color: '#fff' }}><I.Send size={32} /></span>
             <span>Chuyển tiền<br /><span className="tile-sub">Quét mã QR để chuyển</span></span></button>
-          <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: 'Gửi ảnh, link hay tin nhắn lạ, Trợ lý xem giúp ngay', icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
-            <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi xem giúp</span></span></button>
+          <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: x('Tin lạ, link lạ, Mẹ gửi con xem nha'), icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
+            <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi con xem nha</span></span></button>
           <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
             <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></CallAction>
           <div className="sp" />
           <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
             <I.ShieldCheck size={30} />
-            <div><p className="t2" style={{ color: 'var(--guardian)' }}>Người Bảo Hộ đang bật</p><p className="mu">{d.histText}</p></div>
+            <div><p className="t2" style={{ color: 'var(--guardian)' }}>{x('Đang bảo vệ Mẹ')}</p><p className="mu">{d.histText}</p></div>
           </div>
         </div></>)
 
@@ -414,7 +414,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             {playing ? x('Đang phát lời Mẹ dặn') : x('Lời Mẹ dặn')}</button>
           {s.ai2.st === 'loading' ? (
             <div className="card" style={{ padding: '22px 20px', background: 'var(--guardian-soft)', border: 0 }} aria-live="polite">
-              <p style={{ fontSize: 21, fontWeight: 700, color: 'var(--guardian)' }}>{x('Trợ lý đang xem câu trả lời của Mẹ…')}</p></div>
+              <p style={{ fontSize: 21, fontWeight: 700, color: 'var(--guardian)' }}>{x('Con đang nghe Mẹ trả lời…')}</p></div>
           ) : (<>
             <div className="card" style={{ padding: '22px 20px' }}><p style={{ fontSize: 23, fontWeight: 700, lineHeight: 1.35 }}>{d.qText}</p></div>
             <div style={{ display: 'flex', gap: 12 }}>
@@ -424,7 +424,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             {canListen && (
               <button className="btn o" style={{ minHeight: 52, fontSize: 19 }} disabled={!!s.demo}
                 onClick={() => (speech.listening ? speech.cancel() : speech.listen(a.answerText))}>
-                <I.Mic size={20} />{speech.listening ? x('Đang nghe… Mẹ nói đi') : 'Hoặc nói câu trả lời'}</button>
+                <I.Mic size={20} />{speech.listening ? x('Con đang nghe, Mẹ nói nha') : 'Hoặc nói câu trả lời'}</button>
             )}
             {speech.error && <p className="err">{speech.error}</p>}
           </>)}
@@ -481,7 +481,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<>
         <BackBar title="Hỏi Trợ lý" onBack={a.meHome} />
         <div className="scr">
-          <p className="t1">Gửi gì cho Trợ lý?</p>
+          <p className="t1">Gửi con xem nha</p>
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={onPickImage} />
           <button className="tile" onClick={() => fileInput.current?.click()}><span className="ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Camera size={26} /></span>
             <span>Ảnh chụp<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Chọn ảnh chụp tin nhắn lạ</span></span></button>
@@ -490,14 +490,14 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <button className="tile" disabled={!canListen}
             onClick={() => (speech.listening ? speech.cancel() : speech.listen((t) => a.ask({ kind: 'noi', text: t })))}>
             <span className="ic" style={{ background: speech.listening ? 'var(--red-bg)' : 'var(--yellow-bg)', color: speech.listening ? 'var(--red)' : 'var(--yellow-text)' }}><I.Mic size={26} /></span>
-            <span>{speech.listening ? x('Đang nghe… Mẹ kể đi') : 'Nói cho Trợ lý'}<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>{canListen ? x('Kể tin lạ Mẹ vừa nhận') : 'Trình duyệt này không nghe được giọng nói'}</span></span></button>
+            <span>{speech.listening ? x('Con đang nghe, Mẹ kể nha') : 'Kể cho con nghe'}<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>{canListen ? x('Kể tin lạ Mẹ vừa nhận') : 'Trình duyệt này không nghe được giọng nói'}</span></span></button>
           {(speech.error || s.askAi.st === 'error') && <p className="err">{speech.error ?? x(`${s.askAi.err} Mẹ thử lại nhé.`)}</p>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, color: 'var(--text-2)' }}>Bản thử:</span>
             <button className="seg" onClick={() => a.ask({ kind: 'anhMau' })}>Dùng ảnh mẫu</button>
             <button className="seg" onClick={() => a.ask({ kind: 'linkMau' })}>Dùng link mẫu</button>
           </div>
-          <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Trợ lý AI sẽ đọc ảnh, chữ Mẹ gửi. Đừng gửi mật khẩu, mã OTP.')}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Con sẽ đọc ảnh, chữ Mẹ gửi. Mẹ đừng gửi mật khẩu, mã OTP nha.')}</p>
         </div>
       </>)
 
@@ -520,7 +520,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         {s.askPreview
           ? <img src={s.askPreview} alt={x('Ảnh Mẹ gửi')} style={{ maxWidth: '80%', maxHeight: 360, borderRadius: 16, border: '1px solid var(--border)' }} />
           : <img src="/mascot-face.webp" alt="" className="mascot-face" width={120} height={120} style={{ boxShadow: '0 0 0 14px var(--brand-soft)' }} />}
-        <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Trợ lý đang đọc ảnh…' : 'Trợ lý đang xem…'}</p>
+        <p className="t2" style={{ marginTop: 12 }}>{s.askPreview ? 'Con đang đọc ảnh…' : x('Con đang xem giúp Mẹ…')}</p>
         <p className="mu">{x('Mẹ chờ chút nhé')}</p>
         <ChibiRun />
       </div>)
