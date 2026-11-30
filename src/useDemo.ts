@@ -11,7 +11,7 @@ export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
 }
 
 export type MeScreen =
-  | 'idle' | 'invite' | 'backup' | 'consent' | 'rules' | 'record' | 'home' | 'qr' | 'transfer' | 'ai' | 'ack' | 'yellow' | 'hold'
+  | 'idle' | 'invite' | 'backup' | 'consent' | 'rules' | 'record' | 'home' | 'qr' | 'transfer' | 'verdict' | 'ai' | 'ack' | 'yellow' | 'hold'
   | 'ask' | 'askLink' | 'scan' | 'askBad' | 'askOk' | 'incoming' | 'callOut' | 'inCall' | 'wait' | 'advice' | 'result'
 export type AskInput =
   | { kind: 'anh'; image: Anh & { preview: string } } | { kind: 'anhMau' }
@@ -255,6 +255,7 @@ export function derive(s: State) {
   let aiMe = 'Bước này không dùng AI'
   // One short line each (fits a 360px phone): what the AI is doing now, or what to tap next.
   if (M === 'transfer') aiMe = s.ai1.st === 'loading' ? 'AI-1 đang đọc lời nhắn…' : 'AI-1 nhận diện chiêu lừa'
+  else if (M === 'verdict') aiMe = 'AI-1 nhận diện chiêu lừa'
   else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 đang hiểu câu trả lời…' : 'AI-2 hỏi lại 1 câu'
   else if (M === 'scan' || M === 'askBad' || M === 'askOk') aiMe = 'AI-1 đọc ảnh, link, lời kể'
   if (s.ruleNote && (M === 'ai' || M === 'askBad' || M === 'askOk' || M === 'yellow' || M === 'hold' || M === 'ack')) aiMe = s.ruleNote
@@ -281,6 +282,7 @@ export function derive(s: State) {
   else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được'
   else if (M === 'qr') hint = 'Quét mã QR hoặc chọn một mã mẫu'
   else if (M === 'transfer') hint = s.tx.amountInQr === false ? 'Nhập số tiền rồi bấm “Chuyển”' : 'Số tiền có sẵn trong mã QR'
+  else if (M === 'verdict') hint = 'Người Bảo Hộ báo kết quả, Mẹ chọn bước tiếp'
   else if (M === 'ai') hint = 'Bấm Có/Không hoặc nói câu trả lời'
   else if (M === 'yellow') hint = s.cd > 0 && !s.talked ? '“Vẫn chuyển” mở sau 10 phút (chạy nhanh)' : 'Giờ Mẹ có thể tự quyết'
   else if (M === 'ask') hint = 'Gửi ảnh, link hoặc nói. Có sẵn ảnh mẫu'
@@ -306,6 +308,7 @@ export function derive(s: State) {
     noAnsBusy: !!s.demo,
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
     sendLabel: objective ? 'Tiếp tục' : 'Chuyển',
+    proceedLabel: holdNow ? (s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,
@@ -317,7 +320,7 @@ export function derive(s: State) {
 export type Derived = ReturnType<typeof derive>
 
 // Screens of a transfer in progress: changing the QR scenario here restarts the transfer.
-const FLOW_SCREENS = new Set<MeScreen>(['transfer', 'ai', 'ack', 'yellow', 'hold', 'incoming', 'callOut', 'inCall', 'wait', 'advice', 'result'])
+const FLOW_SCREENS = new Set<MeScreen>(['transfer', 'verdict', 'ai', 'ack', 'yellow', 'hold', 'incoming', 'callOut', 'inCall', 'wait', 'advice', 'result'])
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Có lỗi, thử lại nhé.')
 
@@ -484,13 +487,20 @@ export function useDemo() {
     return runAi1(tx)
   }
 
+  // Step 1 (transfer screen): with any sign, show Người Bảo Hộ's finding on its own screen first (step 2).
   const send = () => {
     if (sRef.current.ai1.st === 'loading' || derive(sRef.current).needAmount) return
     // Lock in a typed amount so every later screen and the AI summary use it.
     upd({ tx: finalTx(sRef.current) })
+    if (!derive(sRef.current).objective) { upd({ me: 'result', res: 'sentPlain' }); return }
+    upd({ me: 'verdict' })
+  }
+
+  // Step 2 (verdict screen): act on the finding — hold the money, ask the one question, or let it go with a mild note.
+  const proceed = () => {
     const p = sRef.current
     const d = derive(p)
-    if (!d.objective) { upd({ me: 'result', res: 'sentPlain' }); return }
+    if (p.me !== 'verdict') return
     if (d.holdNow) { strongTransfer({}, null); return }
     if (p.t[1]) { upd({ me: 'ai', q: 0, ans: [], spoken: [], ai2: IDLE, qset: chooseQuestionSet(p.ai1.r?.scenarios ?? []) }); return }
     upd({ me: 'ack', paid: true, contra: false, ...alertLan(p, 'mild', { ctx: 'transfer' }) })
@@ -553,6 +563,11 @@ export function useDemo() {
     if (id !== run.current) return
     if (!r && !demo.tx.momoFlag) { upd({ demo: null }); return }
     send()
+    if (sRef.current.me === 'verdict') {
+      await sleep(1600)
+      if (id !== run.current) return
+      proceed()
+    }
     if (sRef.current.me === 'ai') {
       await sleep(1300)
       if (id !== run.current) return
@@ -611,6 +626,8 @@ export function useDemo() {
     toAsk: () => upd({ me: 'ask', ctx: null, level: null, noAns: false, askAi: IDLE }),
     toAskLink: () => upd({ me: 'askLink', askAi: IDLE }),
     send,
+    proceed,
+    backToTransfer: () => upd({ me: 'transfer' }),
     yes: () => { void answerText('Có') },
     no: () => { void answerText('Không') },
     answerText: (text: string) => { void answerText(text) },

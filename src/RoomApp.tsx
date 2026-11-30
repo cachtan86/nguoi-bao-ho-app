@@ -120,7 +120,7 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
     url: otherUrl,
   }).catch(() => {})
   // The notification prompt only on calm screens, never on top of an alert or a call.
-  const calm = !['alert', 'mild', 'calling', 'incoming', 'inCall', 'outcome'].includes(s.con) && !['hold', 'ai', 'yellow', 'incoming', 'inCall', 'callOut', 'scan', 'askBad'].includes(s.me)
+  const calm = !['alert', 'mild', 'calling', 'incoming', 'inCall', 'outcome'].includes(s.con) && !['verdict', 'hold', 'ai', 'yellow', 'incoming', 'inCall', 'callOut', 'scan', 'askBad'].includes(s.me)
   const pushText = {
     off: role === 'lan' ? 'Nhận cảnh báo cả khi đã tắt app.' : 'Nhận tin của Lan cả khi đã tắt app.',
     busy: 'Đang bật thông báo…',

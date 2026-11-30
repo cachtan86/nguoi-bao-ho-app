@@ -322,26 +322,20 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         </div>
       </>)
 
-    case 'transfer':
+    case 'transfer': {
+      // Step 1: the transfer itself. MoMo's own label sits under the message; Người Bảo Hộ speaks on the next step.
+      const momo = d.isFlag ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--yellow-bg)', border: '1.5px solid var(--yellow)', borderRadius: 18, padding: '14px 16px' }}>
+          <span className="tag mm" style={{ alignSelf: 'flex-start' }}>MoMo</span>
+          <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--yellow-text)' }}>Tài khoản có dấu hiệu rủi ro</span>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '10px 14px' }}>
+          <span className="tag mm">MoMo</span><span style={{ fontSize: 17, color: 'var(--text-2)' }}>Chưa thấy rủi ro ở người nhận</span></div>
+      )
       return (<>
         <BackBar title="Chuyển tiền" onBack={a.toQr} />
         <div className="scr">
-          {d.isFlag ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--yellow-bg)', border: '1.5px solid var(--yellow)', borderRadius: 18, padding: '14px 16px' }}>
-              <span className="tag mm" style={{ alignSelf: 'flex-start' }}>MoMo</span>
-              <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--yellow-text)' }}>Tài khoản có dấu hiệu rủi ro</span>
-            </div>
-          ) : (<>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '10px 14px' }}>
-              <span className="tag mm">MoMo</span><span style={{ fontSize: 17, color: 'var(--text-2)' }}>Chưa thấy rủi ro ở người nhận</span></div>
-            {d.cleanTrig && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
-                <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
-                {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
-                {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu · vượt mức Mẹ đặt ${s.limit} triệu`)}</span>}
-              </div>
-            )}
-          </>)}
           <div className="card row"><Avatar ch={d.rcpInit} size={52} font={20} bg="#F0E9EE" color="var(--text)" /><div><p className="t2" style={{ fontSize: 19 }}>{d.rcpName}</p><p className="mu" style={{ fontSize: 17 }}>{d.rcpAcc}</p></div></div>
           {s.tx.amountInQr === false ? (
             <div className="card">
@@ -361,11 +355,43 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             </div>
           )}
           <div className="card"><p className="mu" style={{ fontSize: 17 }}>Lời nhắn</p><p className="t2" style={{ fontSize: 19 }}>{d.note}</p></div>
-          <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
+          {momo}
+          {/* The assistant could not be reached: say so here, so Mẹ can retry before going on. */}
+          {s.ai1.st === 'error' && <Ai1Card s={s} d={d} onRetry={a.retryAi1} />}
           <div className="sp" />
           <div className="actions">
             <button className={`btn${d.objective ? ' o' : ''}`} onClick={a.send} disabled={s.ai1.st === 'loading' || !!s.demo || d.needAmount}>
               {s.ai1.st === 'loading' ? 'Chờ chút, tiền vẫn an toàn' : d.needAmount ? 'Nhập số tiền để tiếp tục' : d.sendLabel}</button>
+          </div>
+        </div>
+      </>)
+    }
+
+    case 'verdict':
+      // Step 2: what Người Bảo Hộ found, then Mẹ chooses (hold the money / answer one question / cancel).
+      return (<>
+        <BackBar title="Người Bảo Hộ" onBack={a.backToTransfer} />
+        <div className="scr">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <ChibiHero size={92} />
+            <div style={{ minWidth: 0 }}>
+              <p className="mu" style={{ fontSize: 16 }}>{x('Mẹ định chuyển')}</p>
+              <p className="t2" style={{ fontSize: 22, fontWeight: 700 }}>{d.amtShort}</p>
+              <p style={{ fontSize: 17, fontWeight: 600, overflowWrap: 'anywhere' }}>cho {d.rcpName}</p>
+            </div>
+          </div>
+          {d.cleanTrig && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
+              <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
+              {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
+              {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu · vượt mức Mẹ đặt ${s.limit} triệu`)}</span>}
+            </div>
+          )}
+          <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
+          <div className="sp" />
+          <div className="actions">
+            <button className="btn" onClick={a.proceed} disabled={!!s.demo}>{d.proceedLabel}</button>
+            <button className="btn t" onClick={a.meCancel} disabled={!!s.demo}>Hủy chuyển</button>
           </div>
         </div>
       </>)

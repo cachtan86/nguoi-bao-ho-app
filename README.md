@@ -16,7 +16,7 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 |---|---|
 | Đồng ý lời mời, chọn người thứ hai khi Lan không nghe máy (hoặc bỏ qua), chọn quyền, tự ghi âm lời dặn (hoặc “Bỏ qua, ghi sau”, khi đó dùng giọng máy) | Mời Mẹ bật Người Bảo Hộ |
 | Quét mã QR (camera hoặc mã mẫu), QR có sẵn số tiền hoặc tự nhập | Nhận cảnh báo ngắn “Cần gọi ngay” / “Cần để ý” + câu nên nói, “Xem chi tiết” để xem đủ |
-| AI-1 đọc lời nhắn. Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi | Gọi Mẹ, hoặc nhắn chữ to lên màn hình Mẹ đang giữ tiền (đọc to luôn) khi kẻ lừa đang giữ máy Mẹ |
+| Chuyển tiền 2 bước: màn Chuyển tiền (người nhận, số tiền, lời nhắn, nhãn MoMo) → bấm Tiếp tục → màn Người Bảo Hộ báo kết quả AI-1. Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi | Gọi Mẹ, hoặc nhắn chữ to lên màn hình Mẹ đang giữ tiền (đọc to luôn) khi kẻ lừa đang giữ máy Mẹ |
 | 1 dấu hiệu: phát lời dặn, Trợ lý hỏi 1 câu quan trọng nhất, trả lời bằng nút hoặc giọng nói (AI-2). Có → giữ tiền; Không → “Vẫn chuyển” chỉ mở sau 10 phút hoặc khi đã nói chuyện với Lan | Chọn kết quả (lừa đảo / an toàn), phản ánh cho MoMo |
 | Giữ tiền lại: “Tiền đang được giữ lại, chưa mất. Sau 30 phút, tiền tự trả về ví.” | Danh sách người Mẹ đã chặn: tên, số tài khoản, ngân hàng, chép để trình báo, nút Gọi 113 |
 | Hỏi Trợ lý: gửi ảnh chụp, dán link/tin nhắn, hoặc nói | Tóm tắt AI-3: chuyện gì, dấu hiệu, nên nói gì |
