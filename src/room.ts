@@ -35,6 +35,8 @@ export class Room {
   private bc: BroadcastChannel | null = null
   private ch: RealtimeChannel | null = null
   private client: RealtimeClient | null = null
+  // A closed room (page left, or React's dev double-mount) ignores late Realtime callbacks and sends.
+  private closed = false
   constructor(code: string, private onMsg: (m: RoomMsg) => void, private onLink: (l: Link) => void) {
     if ('BroadcastChannel' in window) {
       this.bc = new BroadcastChannel(`nbh-phong-${code}`)
@@ -46,12 +48,14 @@ export class Room {
     this.ch = this.client.channel(`nbh-phong-${code}`, { config: { broadcast: { self: false, ack: false } } })
     this.ch.on('broadcast', { event: 'm' }, ({ payload }) => this.receive(payload as Wire))
     this.ch.subscribe((status) => {
+      if (this.closed) return
       if (status === 'SUBSCRIBED') this.onLink('online')
       else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') this.onLink(this.bc ? 'local' : 'offline')
     })
   }
 
   send(m: RoomMsg) {
+    if (this.closed) return
     const w: Wire = { ...m, from: this.id, seq: ++this.seq }
     this.bc?.postMessage(w)
     void this.ch?.send({ type: 'broadcast', event: 'm', payload: w })
@@ -59,7 +63,7 @@ export class Room {
 
   // The same message can arrive over both paths; keep the first.
   private receive(w: Wire) {
-    if (!w || w.from === this.id) return
+    if (this.closed || !w || w.from === this.id) return
     if ((this.seen.get(w.from) ?? 0) >= w.seq) return
     this.seen.set(w.from, w.seq)
     const { from: _f, seq: _s, ...m } = w
@@ -67,6 +71,7 @@ export class Room {
   }
 
   close() {
+    this.closed = true
     this.bc?.close()
     if (this.ch) void this.client?.removeChannel(this.ch)
     this.client?.disconnect()
