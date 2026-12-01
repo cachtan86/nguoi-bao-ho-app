@@ -13,11 +13,12 @@ export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
 export type MeScreen =
   | 'idle' | 'invite' | 'backup' | 'consent' | 'rules' | 'record' | 'home' | 'qr' | 'transfer' | 'verdict' | 'ai' | 'ack' | 'yellow' | 'hold'
   | 'ask' | 'askLink' | 'scan' | 'askBad' | 'askOk' | 'incoming' | 'callOut' | 'inCall' | 'wait' | 'advice' | 'result'
-  | 'mode' | 'warn' | 'manual' | 'paste' | 'face'
+  | 'mode' | 'warn' | 'manual' | 'paste' | 'face' | 'pick'
 export type AskInput =
   | { kind: 'anh'; image: Anh & { preview: string } } | { kind: 'anhMau' }
   | { kind: 'link'; text: string } | { kind: 'linkMau' } | { kind: 'noi'; text: string }
 export type ConScreen = 'start' | 'waiting' | 'home' | 'alert' | 'mild' | 'calling' | 'incoming' | 'inCall' | 'outcome' | 'done' | 'blocked'
+  | 'send' | 'invited'
 // One case Mẹ stopped: what Lan needs to report it (name, account, bank, amount, message, signs).
 export type Hist = { id: number; time: string; title: string; level: 'strong' | 'mild'; outcome: string | null }
 export type Blocked = {
@@ -72,6 +73,8 @@ export type State = {
   lanLock: boolean; locked: boolean
   // Simulated face check before "Vẫn chuyển" of 10 million or more, or before unlocking.
   faceFor: 'send' | 'unlock' | null; faceSt: 'scan' | 'ok' | 'fail'; faceBack: MeScreen
+  // 01/12 tối: invites go both ways. Who sent the pending invite; who guards (Lan or Tuấn); who is guarded on Lan's list.
+  inviteBy: 'me' | 'lan' | null; guardian: string; ward: WardId
 }
 
 export type LoginRole = 'me' | 'lan'
@@ -101,6 +104,7 @@ const init = (): State => ({
   backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
   mode: 'cung', lanHist: false, manual: EMPTY_MANUAL, paste: '', pasteErr: null,
   pendingProt: null, remote: false, lanLock: true, locked: false, faceFor: null, faceSt: 'scan', faceBack: 'home',
+  inviteBy: null, guardian: 'Lan', ward: 'hoa',
   ...(() => {
     const me = savedLogin('me'), lan = savedLogin('lan')
     return { mePhone: me ?? '', lanPhone: lan ?? '', meLogin: me === null ? FRESH_LOGIN : DONE_LOGIN, lanLogin: lan === null ? FRESH_LOGIN : DONE_LOGIN }
@@ -129,6 +133,17 @@ const RULE_NOTE = 'Trợ lý mạng chậm, đang dùng quy tắc có sẵn'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export const HONORIFICS = ['mẹ', 'bố', 'bác', 'cô', 'chú', 'bà', 'ông', 'chị', 'anh']
+// Lan's list of family she can guard (B1), and Mẹ's list of family who can guard her (A2). Sample people.
+export type WardId = 'hoa' | 'minh' | 'ba'
+export const WARDS: { id: WardId; label: string; honorific: string; name: string; face?: string }[] = [
+  { id: 'hoa', label: 'Mẹ Hoa', honorific: 'mẹ', name: 'Hoa', face: 'Mẹ' },
+  { id: 'minh', label: 'Bố Minh', honorific: 'bố', name: 'Minh' },
+  { id: 'ba', label: 'Bà ngoại', honorific: 'bà', name: '' },
+]
+export const GUARDIANS: { name: string; note: string }[] = [
+  { name: 'Lan', note: 'Con gái' },
+  { name: 'Tuấn', note: 'Con trai' },
+]
 // People Mẹ can pick at setup as the second contact (sample phone book).
 export const BACKUPS = [
   { name: 'anh Nam', note: 'Con trai' },
@@ -391,7 +406,11 @@ export function derive(s: State) {
 
   let hint = 'Máy Mẹ: thử “Chuyển tiền” hoặc “Hỏi Trợ lý”'
   if (s.demo) hint = 'Đang chạy thử, AI thật làm từng bước…'
-  else if (C === 'start') hint = 'Bấm “Mời Mẹ” hoặc một nút “Bấm thử 1 chạm”'
+  else if (C === 'start') hint = 'Máy Lan: chọn người, bấm “Tiếp tục”'
+  else if (C === 'send') hint = 'Máy Lan: bấm “Mời” để gửi lời mời'
+  else if (C === 'invited') hint = 'Máy Lan: bấm “Đồng ý bảo hộ”'
+  else if (M === 'idle') hint = 'Máy Mẹ: “Thêm người bảo hộ” hoặc chờ mời'
+  else if (M === 'pick') hint = 'Máy Mẹ: chọn người rồi gửi lời mời'
   else if (M === 'invite') hint = 'Máy Mẹ: bấm “Đồng ý”'
   else if (M === 'mode') hint = 'Mẹ chọn cách Lan giúp khi có dấu hiệu lừa'
   else if (M === 'backup') hint = 'Chọn người được báo khi Lan không nghe máy'
@@ -432,7 +451,10 @@ export function derive(s: State) {
   const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
   const stillLocked = s.locked || (s.cd > 0 && !s.talked)
   // Text shown on Mẹ's phone goes through x(), so the form of address picked in the panel is used everywhere.
-  const x = (t: string) => addrText(t, s.honorific)
+  const x = (t: string) => {
+    const out = addrText(t, s.honorific)
+    return s.guardian === 'Lan' ? out : out.replace(/(^|[^\p{L}])Lan(?!\p{L})/gu, (_, pre: string) => pre + s.guardian)
+  }
 
   return {
     isFlag, firstOn, overOn, cleanTrig, objective, amtShort, rows, sayText, scamLabel, safeLabel, doneTitle, doneText,
@@ -855,9 +877,24 @@ export function useDemo() {
     // the flow just moves on to what follows a call (Lan picks the outcome, Mẹ waits for her advice).
     afterRealCall: () => upd((p) => ({ talked: true, ...(p.ctx && p.con !== 'home' && p.con !== 'done' && p.con !== 'outcome' ? { con: 'outcome' as ConScreen, me: 'wait' as MeScreen, mb: p.me, cb: p.con } : {}) })),
     toBackup: () => upd({ me: 'backup' }),
-    invite: () => upd({ con: 'waiting', me: 'invite' }),
-    later: () => upd({ con: 'start', me: 'idle' }),
+    // B (Lan invites): pick who to guard → send → Mẹ's phone shows the invite.
+    pickWard: (ward: WardId) => upd({ ward }),
+    toSend: () => upd((p) => {
+      const w = WARDS.find((x) => x.id === p.ward) ?? WARDS[0]
+      return { con: 'send', honorific: w.honorific, userName: w.name }
+    }),
+    backToPick: () => upd({ con: 'start' }),
+    invite: () => upd({ con: 'waiting', me: 'invite', inviteBy: 'lan' }),
+    later: () => upd({ con: 'start', me: 'idle', inviteBy: null }),
     agree: () => upd({ me: 'mode' }),
+    // A (Mẹ invites): pick who guards her → send → that person's phone shows the invite (A3).
+    toPickGuardian: () => upd({ me: 'pick' }),
+    pickGuardian: (guardian: string) => upd({ guardian }),
+    meBackIdle: () => upd({ me: 'idle' }),
+    meInvite: () => upd({ inviteBy: 'me', con: 'invited' }),
+    // The guardian accepts: Mẹ goes on to choose how she is protected; the guardian waits for that.
+    guardianAgree: () => upd({ con: 'waiting', me: 'mode' }),
+    guardianLater: () => upd({ con: 'start', me: 'idle', inviteBy: null }),
     // 01/12: Mẹ picks how Lan helps; "Lan cùng quyết" goes on to the second contact, "Mẹ tự quyết" straight to permissions.
     pickMode: (mode: State['mode']) => upd((p) => ({ ...modePatch(p, mode), me: mode === 'tu' ? 'consent' : 'backup' })),
     setMode: (mode: State['mode']) => {

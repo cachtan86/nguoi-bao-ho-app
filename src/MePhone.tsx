@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as I from './icons'
-import { BACKUPS, LIMITS, PERM_LABELS, displayName, fmtPhone, manualReady, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import { BACKUPS, GUARDIANS, LIMITS, PERM_LABELS, displayName, fmtPhone, manualReady, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import { ContactsRow, PickRow, SendButton } from './Invite'
 import { Login } from './Login'
 import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
@@ -217,7 +218,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} />
       {s.me === 'home' && (
         <span style={{ alignSelf: 'flex-start', marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--green)', color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 18, fontWeight: 700 }}>
-          <I.ShieldCheck size={18} sw={2.2} />{d.tu ? x('Trợ lý nhắc Mẹ') : 'Có Lan bảo vệ'}</span>
+          <I.ShieldCheck size={18} sw={2.2} />{d.tu ? x('Trợ lý nhắc Mẹ') : x('Có Lan bảo vệ')}</span>
       )}
     </div>
   )
@@ -227,19 +228,50 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
   switch (s.me) {
     case 'idle':
+      // A1: no guardian yet. Mẹ invites someone, or waits for an invite (which then replaces this screen).
       return (<>{homeHeader}
         <div className="scr">
-          <div className="sp" />
-          <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ" className="mascot-banner" />
-          <div className="card row"><ShieldImg size={56} /><div><p className="t2">Người Bảo Hộ</p><p className="mu">Đang đợi con mời nha</p></div></div>
-          <div className="sp" />
+          <div className="card rise" style={{ gap: 12 }}>
+            <span className="shield-chip"><I.ShieldCheck size={16} />Lá chắn chống lừa đảo</span>
+            <div className="a1-talk">
+              <img src="/chibi-dung.webp" alt="" className="chibi-hero" width={104} height={104} style={{ width: 104, height: 104 }} />
+              <p className="bubble">{x('Mẹ mời người nhà, hoặc chờ người nhà mời Mẹ cũng được nha!')}</p>
+            </div>
+            <p className="t2" style={{ fontSize: 22, fontWeight: 800 }}>Chưa có người bảo hộ</p>
+            <p className="mu" style={{ fontSize: 17 }}>{x('Người bảo hộ sẽ được báo khi có người giục Mẹ chuyển tiền.')}</p>
+            <button className="add-row" onClick={a.toPickGuardian}>
+              <span className="add-dots" aria-hidden="true"><span className="add-dot"><I.Plus size={16} /></span><span className="add-dot"><I.Plus size={16} /></span></span>
+              <span className="add-txt"><b>Thêm người bảo hộ</b><br /><span>Chạm để chọn con cháu</span></span>
+              <span className="chev" aria-hidden="true"><I.Chevron size={22} /></span>
+            </button>
+          </div>
+          <ChibiFill pose="bay" />
         </div></>)
+
+    case 'pick': {
+      // A2: Mẹ picks who guards her and sends the invite.
+      const sent = s.inviteBy === 'me' && s.con === 'invited'
+      return (<>{homeHeader}
+        <div className="scr">
+          {!sent && <button className="link-back" onClick={a.meBackIdle}><I.Back size={18} />Quay lại</button>}
+          <div className="card rise" style={{ gap: 6 }}>
+            <p className="t2" style={{ fontSize: 22, fontWeight: 800 }}>{x('Mẹ muốn ai bảo hộ Mẹ?')}</p>
+            <p className="mu" style={{ fontSize: 17 }}>{x('Người này sẽ được báo khi Mẹ có dấu hiệu bị lừa.')}</p>
+          </div>
+          <div className="pick-list rise d1" role="radiogroup" aria-label="Người bảo hộ">
+            {GUARDIANS.map((g) => <PickRow key={g.name} who={g.name} name={g.name} sub={g.note} on={s.guardian === g.name} onClick={() => a.pickGuardian(g.name)} disabled={sent} />)}
+            <ContactsRow name="Người khác" />
+          </div>
+          <div className="sp" />
+          <SendButton sent={sent} label={`Gửi lời mời cho ${s.guardian}`} sentLabel={`Đã gửi, đang chờ ${s.guardian}`} onClick={a.meInvite} />
+        </div></>)
+    }
 
     case 'invite':
       return (<div className="scr ctr" style={{ paddingTop: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
           <img src="/chibi-bay.webp" alt="Linh vật Người Bảo Hộ chỉ tay vào lời mời" className="chibi-point" style={{ width: 150, margin: 0, flex: 'none', scale: '-1 1' }} />
-          <Face who="Lan" size={84} />
+          <Face who={s.guardian} size={84} />
         </div>
         <p className="t1" style={{ fontSize: 34 }}>{x('Lan muốn bảo vệ Mẹ')}</p>
         <p className="mu">{x('Có người lừa Mẹ chuyển tiền, Lan sẽ biết ngay.')}</p>
@@ -255,11 +287,11 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="mu">Khi có dấu hiệu lừa đảo</p>
         <button className="mode-card" onClick={() => a.pickMode('cung')}>
           <span className="mode-ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={28} /></span>
-          <span className="mode-txt"><span className="mode-t">Lan cùng quyết</span><br /><span className="mode-s">{x('Giữ tiền, báo Lan ngay')}</span></span>
+          <span className="mode-txt"><span className="mode-t">{x('Lan cùng quyết')}</span><br /><span className="mode-s">{x('Giữ tiền, báo Lan ngay')}</span></span>
           <span className="chev"><I.Chevron size={22} /></span></button>
         <button className="mode-card" onClick={() => a.pickMode('tu')}>
           <span className="mode-ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.ShieldCheck size={28} /></span>
-          <span className="mode-txt"><span className="mode-t">{x('Mẹ tự quyết')}</span><br /><span className="mode-s">Không báo Lan</span></span>
+          <span className="mode-txt"><span className="mode-t">{x('Mẹ tự quyết')}</span><br /><span className="mode-s">{x('Không báo Lan')}</span></span>
           <span className="chev"><I.Chevron size={22} /></span></button>
         <ChibiFill pose="dung" />
       </div>)
@@ -276,19 +308,19 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           ))}
         </div>
         <ChibiFill pose="dung" />
-        <button className="btn t" onClick={() => a.pickBackup(null)}>Bỏ qua, chỉ báo Lan</button>
+        <button className="btn t" onClick={() => a.pickBackup(null)}>{x('Bỏ qua, chỉ báo Lan')}</button>
       </div>)
 
     case 'consent':
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Mẹ cho phép')}</p>
         {d.tu ? (
-          <div className="card row"><ShieldImg size={48} /><div><p className="t2">{x('Mẹ tự quyết')}</p><p className="mu" style={{ fontSize: 17 }}>Lan không nhận cảnh báo</p></div></div>
+          <div className="card row"><ShieldImg size={48} /><div><p className="t2">{x('Mẹ tự quyết')}</p><p className="mu" style={{ fontSize: 17 }}>{x('Lan không nhận cảnh báo')}</p></div></div>
         ) : (
         <div className="card" style={{ gap: 10 }}>
           <p className="t2">Ai nhận</p>
           <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
-            {['Lan', ...(s.backup ? [s.backup] : [])].map((who) => (
+            {[s.guardian, ...(s.backup ? [s.backup] : [])].map((who) => (
               <div key={who} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
                 <Face who={who} size={72} /><span style={{ fontSize: 17, fontWeight: 600 }}>{cap(who)}</span></div>
             ))}
@@ -321,7 +353,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Quy tắc Mẹ đặt')}</p>
         <div className="seg2" role="group" aria-label="Cách bảo vệ">
-          <button aria-pressed={!d.tu} onClick={() => a.setMode('cung')}>Lan cùng quyết</button>
+          <button aria-pressed={!d.tu} onClick={() => a.setMode('cung')}>{x('Lan cùng quyết')}</button>
           <button aria-pressed={d.tu} onClick={() => a.setMode('tu')}>{x('Mẹ tự quyết')}</button>
         </div>
         {d.pendingText && (
@@ -346,8 +378,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             })}
           </div>
         </div>
-        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{d.tu ? 'Nhắc khi chuyển lần đầu' : 'Báo Lan lần đầu'}</span><Switch on={s.first} label={d.tu ? 'Nhắc khi chuyển cho người lần đầu' : 'Báo Lan khi chuyển cho người lần đầu'} onClick={a.flipFirst} /></div>
-        {!d.tu && <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Giữ lại chờ Lan</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>}
+        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{d.tu ? 'Nhắc khi chuyển lần đầu' : x('Báo Lan lần đầu')}</span><Switch on={s.first} label={d.tu ? 'Nhắc khi chuyển cho người lần đầu' : 'Báo Lan khi chuyển cho người lần đầu'} onClick={a.flipFirst} /></div>
+        {!d.tu && <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{x('Giữ lại chờ Lan')}</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>}
         <ChibiFill pose="dung" />
         {/* During setup this leads on to the recording; opened later from the home screen it just closes. */}
         {s.con === 'waiting'
@@ -389,7 +421,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           {s.locked && (
             <div className="card row lock-card" role="alert">
               <span className="lock-ic"><I.Lock size={24} /></span>
-              <p className="t2" style={{ flex: 1, minWidth: 0, fontSize: 18 }}>Lan đã tạm khóa chuyển tiền</p>
+              <p className="t2" style={{ flex: 1, minWidth: 0, fontSize: 18 }}>{x('Lan đã tạm khóa chuyển tiền')}</p>
               <button className="seg" onClick={a.unlock}>Mở khóa</button>
             </div>
           )}
@@ -400,7 +432,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: x('Tin lạ, link lạ, Mẹ gửi con xem nha'), icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
             <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi con xem nha</span></span></button>
           <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
-            <span>Gọi Lan<br /><span className="tile-sub">{s.lanPhone ? `Số ${fmtPhone(s.lanPhone)}` : 'Gọi ngay cho con'}</span></span></CallAction>
+            <span>{x('Gọi Lan')}<br /><span className="tile-sub">{s.lanPhone ? `Số ${fmtPhone(s.lanPhone)}` : 'Gọi ngay cho con'}</span></span></CallAction>
           <div className="sp" />
           <button className="card row" onClick={a.toRulesHome} style={{ background: 'var(--guardian-soft)', border: 0, textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
             <ShieldImg size={52} />
@@ -550,7 +582,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{x('Nếu có người đang chỉ Mẹ bấm gì, Mẹ dừng lại và gọi Lan.')}</span></div>
           <div className="sp" />
           <div className="actions">
-            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />{x('Gọi Lan')}</CallAction>
             <button className="btn t" onClick={a.meCancel} disabled={!!s.demo}>Hủy chuyển</button>
           </div>
         </div>
@@ -570,7 +602,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="t1">{d.tu ? x('Mẹ xem kỹ trước khi chuyển') : 'Nên hỏi Lan trước'}</p><p className="mu">{d.yellowText}</p>
         {s.t[0] && <GuardianNote text={d.notifyText} />}
         <div className="sp" />
-        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />{x('Gọi Lan')}</CallAction>
         <button className="btn o" onClick={a.meCancel}>Hủy chuyển</button>
         <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
         {d.stillLocked && !d.tu && <p className="mu" style={{ fontSize: 16 }}>{x('Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
@@ -611,7 +643,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <div className="sp" />
         <div className="actions">
           <button className="btn r" onClick={a.meCancel}>Hủy chuyển</button>
-          <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn o"><I.Phone size={22} />Gọi Lan</CallAction>
+          <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn o"><I.Phone size={22} />{x('Gọi Lan')}</CallAction>
           <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
         </div>
       </div>)
@@ -695,7 +727,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<div className="scr ctr" style={{ paddingTop: s.lanMsg ? 20 : 40 }}>
         {s.lanMsg && (
           <div role="alert" className="card" style={{ background: 'var(--red)', color: '#fff', border: 0, gap: 6, width: '100%' }}>
-            <p style={{ fontSize: 15, fontWeight: 700, opacity: 0.9 }}>Lời nhắn từ Lan</p>
+            <p style={{ fontSize: 15, fontWeight: 700, opacity: 0.9 }}>{x('Lời nhắn từ Lan')}</p>
             <p style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.35 }}>{x(LAN_NUDGE)}</p>
           </div>
         )}
@@ -705,7 +737,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>
         {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài MoMo…' : 'Gọi tổng đài MoMo'}</button>}
         <div className="sp" />
-        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+        <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />{x('Gọi Lan')}</CallAction>
         <button className="btn rr" onClick={a.meCancel}>Hủy chuyển</button>
         <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
       </div>)
@@ -783,7 +815,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <div className="sp" />
           <div className="actions">
             {!d.tu && <div style={{ display: 'flex', justifyContent: 'center' }}><GuardianNote text={d.askNotifyText} /></div>}
-            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
+            <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />{x('Gọi Lan')}</CallAction>
             <button className="btn t" onClick={a.meHome}>Về trang chính</button>
           </div>
         </div>
@@ -798,8 +830,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'incoming':
       return (<div className="dark">
-        <Face who="Lan" size={120} ring />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>{x('đang gọi Mẹ…')}</p>
+        <Face who={s.guardian} size={120} ring />
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>{x('đang gọi Mẹ…')}</p>
         <div className="sp" />
         <div style={{ display: 'flex', gap: 72 }}>
           <CallBtn label="Từ chối" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
@@ -809,23 +841,23 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'callOut':
       return (<div className="dark">
-        <Face who="Lan" size={120} ring />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>Đang gọi…</p>
+        <Face who={s.guardian} size={120} ring />
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>Đang gọi…</p>
         <div className="sp" />
         <CallBtn label="Hủy cuộc gọi" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
       </div>)
 
     case 'inCall':
       return (<div className="dark">
-        <Face who="Lan" size={120} />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Lan</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
+        <Face who={s.guardian} size={120} />
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
         <div className="sp" />
         <CallBtn label="Kết thúc" bg="var(--red)" onClick={a.endCall}><I.Close size={30} /></CallBtn>
       </div>)
 
     case 'wait':
       return (<div className="scr ctr" style={{ paddingTop: 120, position: 'relative' }}>
-        <Face who="Lan" size={96} /><p className="t2" style={{ marginTop: 12 }}>Lan đang xem lại…</p>
+        <Face who={s.guardian} size={96} /><p className="t2" style={{ marginTop: 12 }}>{x('Lan đang xem lại…')}</p>
         <p className="mu">{x('Mẹ chờ Lan chút nha')}</p>
         <div className="sp" />
         <button className="btn t" onClick={a.stopWaiting} style={{ position: 'relative', zIndex: 3 }}>Không chờ nữa</button>
@@ -835,7 +867,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'advice': {
       const adv = advice(s, d.amtShort)
       return (<div className="scr ctr" style={{ paddingTop: 72 }}>
-        <Face who="Lan" size={104} />
+        <Face who={s.guardian} size={104} />
         <p className="t1">{x(adv.title)}</p><p className="mu">{x(adv.text)}</p>
         <ChibiFill pose="bay" />
         <button className="btn" onClick={a.advPrimary} style={{ background: adv.bg }}>{adv.pLabel}</button>

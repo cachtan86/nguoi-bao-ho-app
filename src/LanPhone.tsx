@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import * as I from './icons'
-import { fmtPhone, pendingText, reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
+import { WARDS, displayName, fmtPhone, pendingText, reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
+import { ContactsRow, NotifyCard, PickRow, PointAt, SendButton } from './Invite'
 
 // Lan's emergency freeze of Mẹ's outgoing transfers (only if Mẹ allowed it at setup).
 function LockControl({ s, a }: { s: State; a: Actions }) {
@@ -20,7 +21,8 @@ import { ChibiFill, ChibiHero } from './Splash'
 const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean }) => <Face who="Mẹ" size={size} ring={ring} />
 
 // Same pink header as Mẹ's home: the guardian chibi flies in and hovers in the empty corner.
-const Header = () => (<div className="hdr hdr-fly"><span className="hdr-tag">MoMo Gia Đình</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">Lan</p>
+// It greets the guardian by name (Lan, or Tuấn when Mẹ invited him).
+const Header = ({ name = 'Lan' }: { name?: string }) => (<div className="hdr hdr-fly"><span className="hdr-tag">MoMo Gia Đình</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">{name}</p>
   <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} /></div>)
 
 function Rows({ d }: { d: Derived }) {
@@ -102,36 +104,78 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'blocked':
       return <BlockedList s={s} d={d} a={a} />
     case 'start':
-      return (<><Header />
+      // B1: who does Lan want to guard? (An invite from Mẹ replaces this screen with A3.)
+      return (<><Header name={s.guardian} />
         <div className="scr">
-          <div className="card row"><Avatar size={52} font={20} /><div><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>Ví của Mẹ</p></div></div>
-          <div className="card ctr" style={{ padding: '12px 12px 20px', gap: 12 }}>
-            <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ cầm khiên chắn lừa đảo" className="mascot-banner" style={{ borderRadius: 14 }} />
-            <p className="t2" style={{ fontSize: 21 }}>Bảo vệ Mẹ khỏi lừa đảo</p>
-            <p className="mu">Biết ngay khi Mẹ có dấu hiệu bị lừa chuyển tiền.</p>
-            <button className="btn" onClick={a.invite} style={{ marginTop: 6 }}>Mời Mẹ</button>
+          <div className="card rise" style={{ gap: 6 }}>
+            <p className="t2" style={{ fontSize: 22, fontWeight: 800 }}>Bạn muốn bảo hộ ai?</p>
+            <p className="mu" style={{ fontSize: 17 }}>Chọn một người trong gia đình. Có thể thêm người khác sau.</p>
           </div>
+          <div className="pick-list rise d1" role="radiogroup" aria-label="Người được bảo hộ">
+            {WARDS.map((w) => <PickRow key={w.id} who={w.face ?? (w.name || w.label)} name={w.label} sub="Chưa liên kết" on={s.ward === w.id} onClick={() => a.pickWard(w.id)} />)}
+            <ContactsRow name="Thêm người khác" />
+          </div>
+          <div className="sp" />
+          <button className="btn" onClick={a.toSend}>Tiếp tục</button>
         </div></>)
 
-    case 'waiting':
-      return (<><Header />
+    case 'send':
+    case 'waiting': {
+      const w = WARDS.find((x) => x.id === s.ward) ?? WARDS[0]
+      const h = s.honorific.trim() || 'mẹ'
+      const H = h[0].toUpperCase() + h.slice(1)
+      if (s.con === 'waiting' && s.inviteBy === 'me') {
+        // Lan accepted Mẹ's invite; Mẹ is now choosing how she is protected.
+        return (<><Header name={s.guardian} />
+          <div className="scr">
+            <div className="card ctr rise" style={{ padding: '24px 20px', gap: 10 }}>
+              <PointAt who={h === 'mẹ' ? 'Mẹ' : displayName(s.honorific, s.userName)} />
+              <p className="t2" style={{ fontSize: 21, fontWeight: 800 }}>Bạn đã nhận bảo hộ {H}</p>
+              <p className="mu" style={{ fontSize: 17 }}>Chờ {h} cài đặt xong</p>
+            </div>
+            <ChibiFill pose="chay" />
+          </div></>)
+      }
+      // B2: send the invite; once sent, the button says who we are waiting for.
+      const sent = s.con === 'waiting'
+      return (<><Header name={s.guardian} />
         <div className="scr">
-          <div className="card ctr" style={{ padding: '28px 20px', gap: 12 }}>
-            <Avatar size={88} font={34} />
-            <p className="t2" style={{ fontSize: 21 }}>Đã gửi lời mời</p>
-            <p className="mu">Chờ Mẹ đồng ý trên máy Mẹ</p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 4 }} aria-hidden="true">
-              <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--brand)' }} /><span style={{ width: 10, height: 10, borderRadius: '50%', background: '#E3B3CE' }} /><span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--border)' }} />
+          {!sent && <button className="link-back" onClick={a.backToPick}><I.Back size={18} />Đổi người</button>}
+          <div className="card ctr rise" style={{ padding: '18px 18px 20px', gap: 10 }}>
+            <PointAt who={w.face ?? (w.name || w.label)} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <p className="t2" style={{ fontSize: 21, fontWeight: 800 }}>{w.label}</p><span className="chip-pending">Chưa liên kết</span>
             </div>
           </div>
-          <ChibiFill pose="chay" />
+          <NotifyCard title="Người bảo hộ được báo khi" h={h} />
+          <div className="sp" />
+          <SendButton sent={sent} label={`Mời ${H}`} sentLabel={`Đã gửi, đang chờ ${H}`} onClick={a.invite} />
+          {!sent && <p style={{ fontSize: 15, color: 'var(--text-2)', textAlign: 'center' }}>Lời mời sẽ hiện trên máy của {H}.</p>}
         </div></>)
+    }
+
+    case 'invited': {
+      // A3: Mẹ invited this person to be her guardian.
+      const h = s.honorific.trim() || 'mẹ'
+      const H = h[0].toUpperCase() + h.slice(1)
+      return (<><Header name={s.guardian} />
+        <div className="scr">
+          <div className="card ctr rise" style={{ padding: '18px 18px 20px', gap: 10 }}>
+            <PointAt who={h === 'mẹ' ? 'Mẹ' : displayName(s.honorific, s.userName)} />
+            <p className="t2" style={{ fontSize: 22, fontWeight: 800 }}>{displayName(s.honorific, s.userName)} muốn bạn làm người bảo hộ</p>
+          </div>
+          <NotifyCard title="Bạn sẽ được báo khi" h={h} />
+          <div className="sp" />
+          <button className="btn" onClick={a.guardianAgree}>Đồng ý bảo hộ {H}</button>
+          <button className="btn t" onClick={a.guardianLater}>Để sau</button>
+        </div></>)
+    }
 
     case 'home': {
       // 01/12 "Mẹ tự quyết": Lan gets no live alerts; she sees the history only if Mẹ allowed it.
       const tu = s.mode === 'tu'
       const showHist = !tu || s.lanHist
-      return (<><Header />
+      return (<><Header name={s.guardian} />
         <div className="scr">
           {s.pendingProt && (
             <div className="card pend-card" role="alert">
