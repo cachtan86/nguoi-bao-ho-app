@@ -34,7 +34,7 @@ export function RoomPick({ code }: { code: string }) {
   return (
     <main className="room-pick">
       <img src="/mascot-face.webp" alt="" className="mascot-face" width={72} height={72} />
-      <h1 style={{ fontSize: 26, margin: 0 }}>Người Bảo Hộ · thử trên 2 máy</h1>
+      <h1 style={{ fontSize: 26, margin: 0 }}>Thử Người Bảo Hộ trên 2 máy</h1>
       <p className="mu" style={{ fontSize: 17 }}>Phòng <b style={{ color: 'var(--text)' }}>{code}</b>. Máy này cầm vai nào?</p>
       <a className="btn" href={roomUrl(code, 'me')} style={{ textDecoration: 'none' }}>Tôi là Mẹ (người được bảo vệ)</a>
       <a className="btn o" href={roomUrl(code, 'lan')} style={{ textDecoration: 'none' }}>Tôi là Lan (con, người bảo hộ)</a>
@@ -106,7 +106,7 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
 
   // A one-tap demo plays on the phone itself, so get the sheet out of the way.
   useEffect(() => { if (s.demo) setSheet(false) }, [s.demo])
-  useEffect(() => { document.title = `${ROLE_NAME[role]} · phòng ${code} · Người Bảo Hộ` }, [role, code])
+  useEffect(() => { document.title = `${ROLE_NAME[role]}, phòng ${code} | Người Bảo Hộ` }, [role, code])
 
   const reset = () => { stopSpeaking(); rec.reset(); a.reset() }
   const otherUrl = roomUrl(code, other(role))
@@ -137,7 +137,7 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
             <p className="room-role">{ROLE_NAME[role]}</p>
             <p className="room-meta">
               <span className="room-dot" style={{ background: link === 'online' || link === 'local' ? 'var(--green)' : link === 'connecting' ? 'var(--yellow)' : 'var(--red)' }} aria-hidden="true" />
-              Phòng {code} · {peer ? 'đã nối' : link === 'connecting' ? 'đang nối…' : link === 'offline' ? 'mất mạng' : `chờ ${other(role) === 'me' ? 'Mẹ' : 'Lan'}`}
+              Phòng {code} {peer ? 'đã nối' : link === 'connecting' ? 'đang nối…' : link === 'offline' ? 'mất mạng' : `đang chờ ${other(role) === 'me' ? 'Mẹ' : 'Lan'}`}
             </p>
           </div>
           <button className="room-btn" aria-expanded={invite} aria-label={`Mở ${ROLE_NAME[other(role)]} bằng mã QR`} onClick={() => { setInvite(!invite); setSheet(false) }}>

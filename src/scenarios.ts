@@ -49,6 +49,13 @@ function tlv(s: string): Record<string, string> {
   return out
 }
 
+// Mẹ typed her own message: the AI reads it the way a bank sends it (no accents).
+export const MAX_NOTE = 140
+export function withNote(tx: Tx, text: string): Tx {
+  const note = text.slice(0, MAX_NOTE)
+  return { ...tx, note, gd: { ...tx.gd, noi_dung: deaccent(note.trim() || 'chuyen tien') } }
+}
+
 export function txFromQr(text: string): Tx {
   const top = text.startsWith('000201') ? tlv(text) : {}
   const acct = top['38'] ? tlv(tlv(top['38'])['01'] ?? '') : {}
@@ -60,7 +67,7 @@ export function txFromQr(text: string): Tx {
   const hasAmount = amount != null && amount > 0
   return {
     id: 'scanned', name, acc: account || 'Theo mã QR', bank: bank || undefined, momoFlag: false, amountInQr: hasAmount,
-    amt: hasAmount ? formatVnd(amount) : '', amtShort: hasAmount ? shortVnd(amount) : '', note: note || '(không có lời nhắn)',
+    amt: hasAmount ? formatVnd(amount) : '', amtShort: hasAmount ? shortVnd(amount) : '', note,
     gd: { momo_flag_vao: null, nguon: 'chuyen_tien', noi_dung: deaccent(note || 'chuyen tien'), so_tien: hasAmount ? amount : null, nguoi_nhan: name },
   }
 }

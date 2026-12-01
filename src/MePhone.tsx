@@ -3,7 +3,7 @@ import * as I from './icons'
 import { BACKUPS, LIMITS, PERM_LABELS, displayName, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
 import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
-import { SCENARIO_LABEL, shortVnd, vndWords } from './scenarios'
+import { MAX_NOTE, SCENARIO_LABEL, shortVnd, vndWords } from './scenarios'
 import { Face } from './Faces'
 import { ChibiHero, ChibiRun } from './Splash'
 import { canListen, useSpeech } from './useSpeech'
@@ -87,6 +87,13 @@ function Ai1Card({ s, d, onRetry }: { s: State; d: Derived; onRetry: () => void 
       <span style={{ fontSize: 17, lineHeight: 1.45, color: 'var(--text)' }}>{r.reason}</span>
     </div>
   )
+}
+
+// The message box grows with what Mẹ types, so a long message stays readable (no sideways scrolling).
+const fitNote = (el: HTMLTextAreaElement | null) => {
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight}px`
 }
 
 // The guardian's own shield (cut from the chibi artwork) in place of a generic shield icon.
@@ -200,7 +207,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <div className="scr">
           <div className="sp" />
           <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ" className="mascot-banner" />
-          <div className="card row"><ShieldImg size={56} /><div><p className="t2">Người Bảo Hộ</p><p className="mu">Chưa bật · chờ con mời</p></div></div>
+          <div className="card row"><ShieldImg size={56} /><div><p className="t2">Người Bảo Hộ</p><p className="mu">Đang đợi con mời nha</p></div></div>
           <div className="sp" />
         </div></>)
 
@@ -302,11 +309,11 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             className={`big${rec.status === 'recording' ? ' recording' : ''}`}
             style={{ width: 120, height: 120, border: 0, background: 'var(--brand)', color: '#fff', boxShadow: '0 0 0 14px var(--brand-soft)' }}>
             {rec.status === 'recording' ? <I.Stop size={44} /> : <I.Mic size={44} />}</button>
-          <p className="mu">{rec.status === 'recording' ? `Đang ghi · 0:${String(rec.seconds).padStart(2, '0')} · bấm để dừng` : 'Bấm để ghi'}</p>
+          <p className="mu">{rec.status === 'recording' ? `Đang ghi 0:${String(rec.seconds).padStart(2, '0')}, bấm để dừng` : 'Bấm để ghi'}</p>
           {rec.error && <p className="err">{x(rec.error)}</p>}
         </>) : (<>
           <div className="big" style={{ width: 120, height: 120, background: 'var(--green-bg)', color: 'var(--green)' }}><I.Check size={48} /></div>
-          <p className="t2">Đã ghi · 0:{String(rec.seconds).padStart(2, '0')}</p>
+          <p className="t2">Đã ghi xong 0:{String(rec.seconds).padStart(2, '0')}</p>
           {rec.url && <audio controls src={rec.url} style={{ width: '100%' }} aria-label={x('Nghe lại lời Mẹ dặn')} />}
         </>)}
         <div className="sp" />
@@ -386,7 +393,13 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>Số tiền có sẵn trong mã QR</span>
             </div>
           )}
-          <div className="card"><p className="mu" style={{ fontSize: 17 }}>Lời nhắn</p><p className="t2" style={{ fontSize: 19 }}>{d.note}</p></div>
+          <div className="card">
+            <label htmlFor="note" className="mu" style={{ fontSize: 17 }}>Lời nhắn</label>
+            <textarea id="note" className="note-input" rows={1} maxLength={MAX_NOTE} autoComplete="off" enterKeyHint="done" disabled={!!s.demo}
+              ref={fitNote} placeholder={x('Mẹ ghi lời nhắn ở đây')} value={d.note}
+              onChange={(e) => { a.setNote(e.target.value.replace(/\s*\n\s*/g, ' ')); fitNote(e.target) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
+          </div>
           {momo}
           {/* The assistant could not be reached: say so here, so Mẹ can retry before going on. */}
           {s.ai1.st === 'error' && <Ai1Card s={s} d={d} onRetry={a.retryAi1} />}
@@ -416,7 +429,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
               <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
               {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
-              {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu · vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
+              {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
             </div>
           )}
           <Ai1Card s={s} d={d} onRetry={a.retryAi1} />

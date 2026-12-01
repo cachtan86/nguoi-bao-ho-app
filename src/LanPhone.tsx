@@ -8,7 +8,7 @@ import { ChibiHero } from './Splash'
 // Mẹ's photo everywhere on Lan's phone (AI-made portrait, see Faces.tsx).
 const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean }) => <Face who="Mẹ" size={size} ring={ring} />
 
-const Header = () => (<div className="hdr"><p className="sm">MoMo Gia Đình · Chào buổi {timeOfDay()},</p><p className="lg">Lan</p></div>)
+const Header = () => (<div className="hdr"><span className="hdr-tag">MoMo Gia Đình</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">Lan</p></div>)
 
 function Rows({ d }: { d: Derived }) {
   return (
@@ -66,7 +66,7 @@ function BlockedList({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           </div>
           {b.acc && <Field k="Số tài khoản" v={b.acc} />}
           {b.bank && <Field k="Ngân hàng" v={b.bank} />}
-          {b.amt && <Field k="Số tiền đòi chuyển" v={`${b.amt} · Mẹ đã hủy`} />}
+          {b.amt && <Field k="Số tiền đòi chuyển" v={`${b.amt} (Mẹ đã hủy)`} />}
           {b.note && <Field k={b.kind === 'tin_la' ? 'Nội dung tin' : 'Lời nhắn'} v={`“${b.note}”`} />}
           {b.signs.length > 0 && <Field k="Dấu hiệu" v={b.signs.join(', ')} />}
           <button className="btn o" onClick={() => void copy(b)} style={{ minHeight: 52 }}><I.Copy size={20} />{copied === b.id ? 'Đã chép' : 'Chép để trình báo'}</button>
@@ -123,19 +123,22 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
             </div>
           ) : (
             <div className="card" style={{ gap: 0, padding: '14px 16px' }}>
-              <p className="t2" style={{ fontSize: 19, marginBottom: 6 }}>Hôm nay · {d.lanHistory.length} cảnh báo</p>
+              <p className="t2" style={{ fontSize: 19, marginBottom: 6 }}>Hôm nay có {d.lanHistory.length} cảnh báo</p>
               {d.lanHistory.map((h) => (
                 <div key={h.id} className="hist-row">
                   <span className="hist-dot" style={{ background: h.level === 'strong' ? 'var(--red)' : 'var(--yellow)' }} aria-hidden="true" />
-                  <div style={{ minWidth: 0 }}>
-                    <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35 }}>{h.title}</p>
-                    <p className="mu" style={{ fontSize: 15 }}>{h.time} · {h.outcome}</p>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                      <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35, flex: 1, minWidth: 0 }}>{h.title}</p>
+                      <span className="mu" style={{ fontSize: 14, flex: 'none' }}>{h.time}</span>
+                    </div>
+                    {h.outcome && <p className="mu" style={{ fontSize: 15 }}>{h.outcome}</p>}
                   </div>
                 </div>
               ))}
             </div>
           )}
-          <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>Người Bảo Hộ · Bật</p></div>
+          <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>Người Bảo Hộ đang bật</p></div>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--green)' }} aria-label="Đang bật" /></div>
           {s.blockedList.length > 0 && (
             <button className="card row" onClick={a.toBlocked} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
@@ -156,7 +159,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
         </div>
         <div className="scr">
           <Brief s={s} d={d} />
-          {s.noAns && <p className="mu" style={{ fontSize: 17, textAlign: 'center' }}>{s.backup ? `Đã quá 3 phút · Người Bảo Hộ đã báo thêm ${s.backup}` : 'Đã quá 3 phút · Mẹ chưa chọn người thứ hai để báo'}</p>}
+          {s.noAns && <p className="mu" style={{ fontSize: 17, textAlign: 'center' }}>{s.backup ? `Đã quá 3 phút, Người Bảo Hộ đã báo thêm ${s.backup}` : 'Đã quá 3 phút mà Mẹ chưa chọn người thứ hai để báo'}</p>}
           <div className="sp" />
           <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.afterRealCall} className="btn g" style={{ minHeight: 68, fontSize: 21 }}><I.Phone size={24} />Gọi Mẹ</CallAction>
           {/* If the scammer keeps Mẹ on the line, a call cannot get through: put the words on her hold screen instead. */}

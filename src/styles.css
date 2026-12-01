@@ -135,6 +135,11 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 @keyframes chibiBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
 .chibi-hero{object-fit:contain;flex:none;display:block;animation:chibiBob 2.2s ease-in-out infinite;filter:drop-shadow(0 8px 14px rgba(236,47,150,.22))}
 .chibi-mini{width:56px;height:56px;object-fit:contain;flex:none;animation:chibiBob 2s ease-in-out infinite}
+.hdr-tag{align-self:flex-start;font-size:14px;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.2);border-radius:999px;padding:3px 10px;margin-bottom:4px}
+.note-input{display:block;width:100%;font:inherit;font-size:19px;font-weight:700;line-height:1.35;color:var(--text);background:transparent;border:0;border-bottom:2px solid var(--border);border-radius:0;padding:6px 0;outline:none;resize:none;overflow:hidden;max-height:calc(4 * 1.35em + 12px)}
+.note-input:focus{border-bottom-color:var(--brand)}
+.note-input::placeholder{color:var(--muted);font-weight:500}
+.note-input:disabled{opacity:1;-webkit-text-fill-color:var(--text)}
 /* Home header: the chibi flies in from the right, then hovers over the pink band. */
 .hdr-fly{position:relative;padding-right:128px}
 .chibi-fly{position:absolute;right:8px;top:18px;width:112px;height:auto;scale:-1 1;pointer-events:none;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 10px rgba(255,255,255,.45)) drop-shadow(0 8px 10px rgba(90,0,50,.3));animation:chibiFlyIn .9s cubic-bezier(.2,.8,.3,1) both,chibiHover 2.6s ease-in-out .9s infinite}

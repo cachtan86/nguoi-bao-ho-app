@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { aiConfigured, hoiLai, nhanDien, tomTat, type Anh, type GiaoDich, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
 import { ai_2_hoi_thoai_muc_vang as AI2 } from '../supabase/functions/_shared/prompts.json'
-import { ASK_SAMPLES, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, shortVnd, type Demo, type Tx } from './scenarios'
+import { ASK_SAMPLES, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, shortVnd, withNote, type Demo, type Tx } from './scenarios'
 
 // The transfer as it will be sent: a typed amount replaces the empty one from a QR without an amount.
 export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
@@ -134,7 +134,7 @@ function signsOf(s: State): string[] {
 
 export function blockEntry(s: State): Blocked {
   const now = new Date()
-  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} · ${now.toLocaleDateString('vi-VN')}`
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} ngày ${now.toLocaleDateString('vi-VN')}`
   if (s.ctx === 'ask') {
     const text = s.askGd?.noi_dung ?? ''
     const fakeKin = (s.askAi.r?.scenarios ?? []).includes('gia_nguoi_than')
@@ -180,7 +180,7 @@ function alertLan(s: State, level: Exclude<AlertLevel, null>, extra: Partial<Sta
 // How the current alert ended, in Lan's words; frozen into the history when a new flow starts.
 export function outcomeText(s: State): string {
   const amt = finalTx(s).amtShort
-  const lan = s.verdict === 'scam' ? 'Lan báo lừa đảo · ' : s.verdict === 'safe' ? 'Lan báo an toàn · ' : ''
+  const lan = s.verdict === 'scam' ? 'Lan báo lừa đảo, ' : s.verdict === 'safe' ? 'Lan báo an toàn, ' : ''
   const end: Record<string, string> = {
     canceled: 'Mẹ đã hủy, chưa mất tiền', sentOk: `Mẹ đã chuyển ${amt}`, sentPlain: `Mẹ đã chuyển ${amt}`,
     sentWarn: `Mẹ vẫn chuyển ${amt}`, reported: 'Mẹ đã chuyển, đã phản ánh MoMo', deleted: 'Mẹ đã xóa tin', none: 'Đã xem',
@@ -229,8 +229,8 @@ export function derive(s: State) {
     })
     if (isSplit) rows.push({ k: 'Khác thường', v: 'MoMo chưa gắn cờ, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
     if (said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
-    if (s.contra) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
-    if (!s.t[1] && isFlag) rows.push({ k: 'Dấu hiệu', v: `Lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
+    if (s.contra && s.tx.note) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
+    if (!s.t[1] && isFlag && s.tx.note) rows.push({ k: 'Dấu hiệu', v: `Lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
   }
   const invest = (s.ai1.r?.scenarios ?? []).includes('hua_loi_nhuan')
   const askSc = s.askAi.r?.scenarios ?? []
@@ -243,8 +243,8 @@ export function derive(s: State) {
     : s.paid ? '“Mẹ vừa chuyển cho ai vậy?”'
     : invest ? '“Mẹ ơi, khoan chuyển đã, ai bảo Mẹ góp tiền vậy?”' : '“Mẹ ơi, khoan chuyển đã, Mẹ định chuyển cho ai vậy?”'
   if (ctx === 'transfer') {
-    rows.push({ k: 'Người nhận', v: [fx.name, fx.acc && `STK ${fx.acc}`, fx.bank].filter(Boolean).join(' · '), dot: 'var(--muted)' })
-    rows.push({ k: 'Lời nhắn', v: `“${fx.note}”`, dot: 'var(--muted)' })
+    rows.push({ k: 'Người nhận', v: [fx.name, fx.acc && `STK ${fx.acc}`, fx.bank].filter(Boolean).join(', '), dot: 'var(--muted)' })
+    if (fx.note.trim()) rows.push({ k: 'Lời nhắn', v: `“${fx.note}”`, dot: 'var(--muted)' })
   }
 
   if (ai3) rows.push({ k: 'Gợi ý câu nói', v: `“${ai3.nen_noi}”`, dot: 'var(--green)' })
@@ -279,10 +279,10 @@ export function derive(s: State) {
   const alertKicker = s.level === 'strong' ? 'Cần gọi ngay' : 'Cần để ý'
   const alertTitle = s.level === 'strong' ? 'Mẹ cần bạn ngay' : fakeKin ? 'Có người giả làm bạn' : ctx === 'ask' ? 'Mẹ nhận tin lạ' : 'Có điều lạ ở Mẹ'
 
-  let scamLabel = 'Lừa đảo · khuyên Mẹ hủy'
+  let scamLabel = 'Lừa đảo, khuyên Mẹ hủy'
   let safeLabel = 'An toàn'
-  if (ctx === 'ask') { scamLabel = 'Lừa đảo · dặn Mẹ xóa tin'; safeLabel = 'Không sao' }
-  else if (s.paid) { scamLabel = 'Lừa đảo · khuyên Mẹ báo MoMo'; safeLabel = 'Ổn' }
+  if (ctx === 'ask') { scamLabel = 'Lừa đảo, dặn Mẹ xóa tin'; safeLabel = 'Không sao' }
+  else if (s.paid) { scamLabel = 'Lừa đảo, khuyên Mẹ báo MoMo'; safeLabel = 'Ổn' }
 
   let doneTitle = 'Đã báo Mẹ'
   let doneText = 'Mẹ tự quyết bước tiếp theo.'
@@ -294,7 +294,7 @@ export function derive(s: State) {
     doneText = 'Không cần làm gì thêm.'
   }
 
-  const histText = s.blocked > 0 ? `Hôm nay · đã chặn ${s.blocked} vụ` : s.warns > 0 ? `Hôm nay · ${s.warns} cảnh báo đã xem` : 'Mọi thứ vẫn ổn nha'
+  const histText = s.blocked > 0 ? `Hôm nay đã chặn ${s.blocked} vụ` : s.warns > 0 ? `Hôm nay có ${s.warns} cảnh báo đã xem` : 'Mọi thứ vẫn ổn nha'
   let holdText = s.t[0] ? 'Lan đã được báo và sẽ gọi Mẹ.' : 'Mẹ đã tắt báo Lan. Mẹ tự gọi Lan nhé.'
   if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài MoMo, hoặc tự hủy chuyển.'
   // Two or more signs together (MoMo's flag counts as one) hold the money straight away, no questions.
@@ -364,7 +364,7 @@ export function derive(s: State) {
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,
-    stillLabel: stillLocked ? `Vẫn chuyển · sau ${mmss(s.cd)}` : 'Vẫn chuyển',
+    stillLabel: stillLocked ? `Vẫn chuyển sau ${mmss(s.cd)}` : 'Vẫn chuyển',
     askNotifyText: x(s.t[0] ? 'Đã báo Lan' : 'Mẹ đã tắt báo Lan'),
   }
 }
@@ -388,6 +388,9 @@ export function useDemo() {
   const iv = useRef<number | undefined>(undefined)
   // Bumped whenever a flow restarts, so late AI answers from an old flow are ignored.
   const run = useRef(0)
+  // Each AI-1 read gets a number, so an older read finishing late never overwrites a newer one.
+  const ai1Seq = useRef(0)
+  const noteTimer = useRef<number | undefined>(undefined)
 
   // Two-device room: only the keys that changed go out, batched briefly so the fast countdown stays light.
   const sync = useRef<Sync | null>(null)
@@ -469,15 +472,16 @@ export function useDemo() {
 
   const runAi1 = async (tx: Tx) => {
     const id = run.current
+    const seq = ++ai1Seq.current
     if (!aiConfigured) { upd({ ai1: { st: 'error', err: 'Chưa nối Trợ lý AI.' } }); return null }
     upd({ ai1: { st: 'loading' } })
     try {
       const r = await nhanDien(tx.gd, undefined, derive(sRef.current).addr)
-      if (id !== run.current) return null
+      if (id !== run.current || seq !== ai1Seq.current) return null
       upd({ ai1: { st: 'done', r } })
       return r
     } catch (e) {
-      if (id === run.current) upd({ ai1: { st: 'error', err: errMsg(e) } })
+      if (id === run.current && seq === ai1Seq.current) upd({ ai1: { st: 'error', err: errMsg(e) } })
       return null
     }
   }
@@ -529,6 +533,7 @@ export function useDemo() {
   const goTransfer = (tx: Tx) => {
     run.current++
     clearInterval(iv.current)
+    clearTimeout(noteTimer.current)
     upd((p) => ({ history: freezeHistory(p), flow: Date.now(), res: null, verdict: null }))
     upd({
       me: 'transfer', tx, ctx: null, level: null, ans: [], spoken: [], q: 0, after: false, paid: false, contra: false,
@@ -680,6 +685,14 @@ export function useDemo() {
     scanned: (tx: Tx) => { void goTransfer(tx) },
     setAmount: (digits: string) => upd({ amountInput: digits.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10) }),
     retryAi1: () => { void runAi1(sRef.current.tx) },
+    // Mẹ types her own message; once she pauses, the assistant reads the new message again.
+    setNote: (text: string) => {
+      const p = sRef.current
+      if (p.me !== 'transfer' || p.demo) return
+      upd({ tx: withNote(p.tx, text), ai1: { st: 'loading' } })
+      clearTimeout(noteTimer.current)
+      noteTimer.current = window.setTimeout(() => { void runAi1(sRef.current.tx) }, 700)
+    },
     toAsk: () => upd({ me: 'ask', ctx: null, level: null, noAns: false, askAi: IDLE }),
     toAskLink: () => upd({ me: 'askLink', askAi: IDLE }),
     send,

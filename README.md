@@ -34,6 +34,12 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 - **Bảo mật bản demo:** mã phòng 12 ký tự ngẫu nhiên; số điện thoại chỉ nằm trên máy đã nhập, không gửi qua phòng.
 - **Bảng chấm 30 ca trên AI thật** (10 ca bình thường dễ báo nhầm + 20 ca lừa): bắt đúng 20/20, báo nhầm 0/10, đúng mức 27/30 (G2-08, `eval_30_ca.mjs`).
 
+### Cập nhật 01/12
+
+- **Mẹ tự nhập lời nhắn** ở màn Chuyển tiền (sẵn lời trong mã QR, sửa được, tối đa 140 ký tự). Mẹ ngừng gõ khoảng 0,7 giây thì Trợ lý (AI-1) đọc lại lời nhắn mới; trong lúc đó nút Chuyển tạm khóa.
+- Màn chính máy Mẹ có chibi bay trên phần đầu hồng; ô Người Bảo Hộ dùng khiên cắt từ chibi.
+- Máy Lan: "MoMo Gia Đình" thành nhãn nhỏ, "Chào buổi sáng" xuống dòng riêng. Bỏ dấu chấm giữa "·" ở mọi câu chữ, viết lại bằng dấu phẩy hoặc câu liền.
+
 ## Công nghệ
 
 | Phần | Dùng gì |

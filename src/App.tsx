@@ -106,7 +106,7 @@ function OneScreen() {
       <div className="topline">
         <div className="brandrow">
           <img src="/mascot-face.webp" alt="" className="mascot-face" width={44} height={44} />
-          <div><h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Người Bảo Hộ</h1><p style={{ fontSize: 13, color: 'var(--text-2)' }}>Concept trên MoMo · bấm thử trên cả hai máy</p></div>
+          <div><h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Người Bảo Hộ</h1><p style={{ fontSize: 13, color: 'var(--text-2)' }}>Concept trên MoMo, bấm thử trên cả hai máy</p></div>
         </div>
         <button className="reset" onClick={reset}><I.Reset size={18} />Làm lại</button>
       </div>
@@ -117,12 +117,12 @@ function OneScreen() {
 
       <div className="phones">
         <section className="col" aria-label="Máy Mẹ">
-          <p className="who">Máy Mẹ · Ví của Mẹ</p>
+          <p className="who">Máy của Mẹ</p>
           <div className="phone"><MePhone s={s} d={d} a={a} rec={rec} /></div>
           <div className="ailine"><span className="tag nb">AI</span>{d.aiMe}</div>
         </section>
         <section className="col" aria-label="Máy Lan">
-          <p className="who">Máy Lan · người bảo hộ</p>
+          <p className="who">Máy của Lan, người bảo hộ</p>
           <div className="phone"><LanPhone s={s} d={d} a={a} /></div>
           <div className="ailine"><span className="tag nb">AI</span>{d.aiCon}</div>
         </section>
