@@ -21,7 +21,7 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 | Giữ tiền lại: “Tiền đang được giữ lại, chưa mất. Sau 30 phút, tiền tự trả về ví.” | Danh sách người Mẹ đã chặn: tên, số tài khoản, ngân hàng, chép để trình báo, nút Gọi 113 |
 | Hỏi Trợ lý: gửi ảnh chụp, dán link/tin nhắn, hoặc nói | Tóm tắt AI-3: chuyện gì, dấu hiệu, nên nói gì |
 
-Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông báo một lần, rồi dù đã tắt app: máy Lan nhận “Mẹ cần bạn ngay” (nằm yên tới khi bấm, rung mạnh trên Android), máy Mẹ nhận lời nhắn, lời mời và cuộc gọi của Lan; bấm thông báo là mở đúng màn hình. Cài được lên màn hình chính như app (iPhone: Chia sẻ → “Thêm vào MH chính”, cần iOS 16.4 trở lên để nhận thông báo). Lời mời gửi qua Zalo/tin nhắn bằng bảng chia sẻ của điện thoại. Gọi thật (điền số điện thoại trong “Bảng thử” thì nút Gọi mở trình gọi của điện thoại; để trống thì cuộc gọi chỉ mô phỏng), số tiền đọc bằng chữ dưới con số, chọn người nhận tin bằng ảnh khuôn mặt, chibi chạy ở màn chờ, 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
+Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông báo một lần, rồi dù đã tắt app: máy Lan nhận “Mẹ cần bạn ngay” (nằm yên tới khi bấm, rung mạnh trên Android), máy Mẹ nhận lời nhắn, lời mời và cuộc gọi của Lan; bấm thông báo là mở đúng màn hình. Cài được lên màn hình chính như app (iPhone: Chia sẻ → “Thêm vào MH chính”, cần iOS 16.4 trở lên để nhận thông báo). Lời mời gửi qua Zalo/tin nhắn bằng bảng chia sẻ của điện thoại. Gọi thật (số lấy từ lúc đăng nhập thì nút Gọi mở trình gọi của điện thoại; bỏ qua đăng nhập thì cuộc gọi chỉ mô phỏng), số tiền đọc bằng chữ dưới con số, chọn người nhận tin bằng ảnh khuôn mặt, chibi chạy ở màn chờ, 3 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Chuyển cho người quen), cách xưng hô chọn được (mẹ, bố, bác…) áp dụng cho mọi câu chữ trên máy người được bảo vệ, loa đọc to tiếng Việt, chữ to, nút gọi có chữ “Nghe” / “Từ chối”, màn hình chờ cho chức năng thường (không có ở phần khẩn cấp), bố cục riêng cho điện thoại.
 
 ### Cập nhật 30/11 theo file góp ý "Việc cần cải thiện trước khi nộp"
 
@@ -31,11 +31,14 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 - **Không màn nào kẹt:** màn chờ Lan có "Không chờ nữa" (quá 2 phút tự về màn giữ tiền); màn Trợ lý có "Về trang chính"; màn hỏi lại có "Hủy chuyển"; màn Trợ lý đang xem có "Thôi, về trang chính".
 - **Máy Lan có lịch sử cảnh báo** kèm kết quả cuối (ví dụ "Lan báo an toàn · Mẹ đã chuyển 4,9 triệu").
 - **Bảng thử:** thêm nút 1 chạm "Trợ lý hỏi lại" (đi qua AI-2); nút kịch bản QR mở thẳng màn chuyển tiền; "Dùng ảnh mẫu" gửi ảnh thật (`public/samples/tin-nhan-mau.jpg`).
-- **Bảo mật bản demo:** mã phòng 12 ký tự ngẫu nhiên; số điện thoại chỉ nằm trên máy đã nhập, không gửi qua phòng.
+- **Bảo mật bản demo:** mã phòng 12 ký tự ngẫu nhiên. (Ngày 30/11 số điện thoại chỉ nằm trên máy đã nhập; từ 01/12 nhóm chốt gửi số đã đăng nhập qua phòng, xem mục Cập nhật 01/12.)
 - **Bảng chấm 30 ca trên AI thật** (10 ca bình thường dễ báo nhầm + 20 ca lừa): bắt đúng 20/20, báo nhầm 0/10, đúng mức 27/30 (G2-08, `eval_30_ca.mjs`).
 
 ### Cập nhật 01/12
 
+- **Đăng nhập bằng số điện thoại** trên cả 2 máy: nhập số (10 số, đầu 03/05/07/08/09) rồi nhập mã xác thực 6 số. Bản demo **không gửi SMS**: mã hiện trên màn trong ô "Tin nhắn mô phỏng", có nút "Điền mã giúp tôi". Có nút "Bỏ qua, dùng thử không cần số" (khi đó cuộc gọi chỉ mô phỏng). Nút demo 1 chạm tự bỏ qua đăng nhập.
+- **Số đã đăng nhập được gửi qua phòng sang máy kia** (nhóm chốt 01/12, thay quy tắc 30/11): máy Mẹ thấy "Lời mời từ số …" và nút Gọi Lan gọi đúng số Lan; máy Lan thấy số của Mẹ và nút Gọi Mẹ gọi đúng số Mẹ. Số của máy nào lưu trong bộ nhớ trình duyệt của máy đó (`localStorage`, khóa `nbh.login.me` / `nbh.login.lan`) để tải lại trang không phải đăng nhập lại; "Bảng thử" có nút Đăng xuất. Bất kỳ ai có link phòng (mã 12 ký tự) đều thấy được 2 số này, nên chỉ dùng phòng cho nhóm thử.
+- Bản thật cần: gửi OTP qua SMS thật từ máy chủ, đăng nhập bằng tài khoản MoMo thay cho mã phòng, không để số điện thoại đi qua kênh mà người ngoài đọc được.
 - **Mẹ tự nhập lời nhắn** ở màn Chuyển tiền (sẵn lời trong mã QR, sửa được, tối đa 140 ký tự). Mẹ ngừng gõ khoảng 0,7 giây thì Trợ lý (AI-1) đọc lại lời nhắn mới; trong lúc đó nút Chuyển tạm khóa.
 - Màn chính máy Mẹ và các màn đầu của máy Lan có chibi bay trên phần đầu hồng; ô Người Bảo Hộ dùng khiên cắt từ chibi.
 - Chibi lấp chỗ trống ở các màn còn rộng (Báo thêm cho, Mẹ cho phép, Quy tắc Mẹ đặt, Hỏi Trợ lý, Dán link, Đã ghi nhận, Lan khuyên Mẹ, máy Lan chờ Mẹ đồng ý, Kết quả cuộc gọi). Chibi tự ẩn khi khoảng trống dưới 110px (máy nhỏ, đang mở bàn phím) nên không đẩy nút xuống.

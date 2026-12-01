@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import * as I from './icons'
-import { reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
+import { fmtPhone, reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
+import { Login } from './Login'
 import { CallAction, CallBtn } from './MePhone'
 import { Face } from './Faces'
 import { ChibiFill, ChibiHero } from './Splash'
@@ -86,6 +87,7 @@ const Field = ({ k, v }: { k: string; v: string }) => (
 )
 
 export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
+  if (s.lanLogin.step !== 'done') return <Login role="lan" L={s.lanLogin} a={a} x={(t) => t} />
   switch (s.con) {
     case 'blocked':
       return <BlockedList s={s} d={d} a={a} />
@@ -141,7 +143,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
               ))}
             </div>
           )}
-          <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>Người Bảo Hộ đang bật</p></div>
+          <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>{s.mePhone ? `${fmtPhone(s.mePhone)}, Người Bảo Hộ đang bật` : 'Người Bảo Hộ đang bật'}</p></div>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--green)' }} aria-label="Đang bật" /></div>
           {s.blockedList.length > 0 && (
             <button className="card row" onClick={a.toBlocked} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>

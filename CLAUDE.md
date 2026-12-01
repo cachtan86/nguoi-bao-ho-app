@@ -28,6 +28,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 - Khóa Gemini và khóa VAPID riêng chỉ nằm ở Supabase Secrets: không đưa vào `src/`, không đặt vào biến `VITE_*`, không in ra log. (Khóa VAPID công khai thì được phép nằm trong `src/push.ts`.)
 - Trình duyệt chỉ được dùng URL Supabase và khóa **publishable**.
+- Số điện thoại: từ 01/12 số đã đăng nhập được gửi qua phòng sang máy kia (nhóm chốt). Tiến trình đăng nhập (`meLogin`, `lanLogin`, mã OTP mô phỏng) không bao giờ gửi đi. Bản demo không gửi SMS thật.
 - Không đọc, in hay chép nội dung `.env`, `.env.local`, `supabase/functions/.env`. Không commit các file này. Chỉ sửa `.env.example`.
 - Trước khi đóng gói zip: chạy `/security-review` và quét bundle `dist/` xem có khóa không.
 

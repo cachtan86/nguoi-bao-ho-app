@@ -52,16 +52,41 @@ export type State = {
   noAnsPlan: boolean
   // Real calls: phone numbers typed in the demo panel. With a number, "Gọi" opens the phone's dialer.
   mePhone: string; lanPhone: string
+  // Sign-in on each phone (number, then a simulated one-time code). Kept on the device, never sent.
+  meLogin: Login; lanLogin: Login
   // Every alert Lan received, newest first, with how it ended (review 30/11: Lan's home said "no alerts" after one).
   history: Hist[]; flow: number
 }
+
+export type LoginRole = 'me' | 'lan'
+export type Login = { step: 'phone' | 'otp' | 'done'; draft: string; code: string; otp: string; err: string | null }
+const FRESH_LOGIN: Login = { step: 'phone', draft: '', code: '', otp: '', err: null }
+const DONE_LOGIN: Login = { ...FRESH_LOGIN, step: 'done' }
+const LOGIN_KEY = (r: LoginRole) => `nbh.login.${r}`
+// A phone that signed in before stays signed in after a reload (the number is kept on that phone only).
+const savedLogin = (r: LoginRole): string | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOGIN_KEY(r)) ?? 'null')
+    return v && typeof v.phone === 'string' ? v.phone : null
+  } catch { return null }
+}
+const saveLogin = (r: LoginRole, phone: string | null) => {
+  try { if (phone === null) localStorage.removeItem(LOGIN_KEY(r)); else localStorage.setItem(LOGIN_KEY(r), JSON.stringify({ phone })) } catch { /* private mode */ }
+}
+// Vietnamese mobile numbers: 10 digits, starting 03, 05, 07, 08 or 09.
+export const validPhone = (v: string) => /^0[35789]\d{8}$/.test(v)
+export const fmtPhone = (v: string) => (v.length === 10 ? `${v.slice(0, 4)} ${v.slice(4, 7)} ${v.slice(7)}` : v)
 
 const init = (): State => ({
   me: 'idle', con: 'start', q: 0, ans: [], spoken: [], ctx: null, level: null, after: false, paid: false, contra: false,
   mb: 'home', cb: 'home', say: -1, t: [true, true, false], limit: 5, first: true, hold: true, report: true,
   verdict: null, adv: null, res: null, cd: 0, noAns: false, readOn: false, blocked: 0, warns: 0, hotline: false, blockedList: [],
   tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
-  backup: null, lanMsg: false, talked: false, noAnsPlan: false, mePhone: '', lanPhone: '', history: [], flow: 0,
+  backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
+  ...(() => {
+    const me = savedLogin('me'), lan = savedLogin('lan')
+    return { mePhone: me ?? '', lanPhone: lan ?? '', meLogin: me === null ? FRESH_LOGIN : DONE_LOGIN, lanLogin: lan === null ? FRESH_LOGIN : DONE_LOGIN }
+  })(),
 })
 
 // Same question sets the AI uses (from the G1-03 prompt file), so screen and AI never disagree.
@@ -83,7 +108,6 @@ export const PERM_LABELS = ['Báo cho Lan', 'Trợ lý hỏi lại Mẹ', 'Gửi
 export const LIMITS = [2, 5, 10]
 const TODAY_SENT = 9.8
 const RULE_NOTE = 'Trợ lý mạng chậm, đang dùng quy tắc có sẵn'
-const cleanPhone = (v: string) => v.replace(/[^\d+]/g, '').slice(0, 15)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export const HONORIFICS = ['mẹ', 'bố', 'bác', 'cô', 'chú', 'bà', 'ông', 'chị', 'anh']
@@ -373,9 +397,10 @@ export type Derived = ReturnType<typeof derive>
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Có lỗi, thử lại nhé.')
 
-// Keys never sent to the other device: the photo preview is large and only matters where it was picked.
-// Phone numbers stay on the device that typed them (review 30/11: anyone in a room could read them).
-const LOCAL_ONLY = new Set<keyof State>(['askPreview', 'mePhone', 'lanPhone'])
+// Keys never sent to the other device: the photo preview is large and only matters where it was picked;
+// sign-in progress belongs to each phone. Since 01/12 (team decision) the signed-in numbers themselves are
+// shared through the room, so Lan's phone can call Mẹ's real number and the other way round.
+const LOCAL_ONLY = new Set<keyof State>(['askPreview', 'meLogin', 'lanLogin'])
 const shareable = (st: Partial<State>) => Object.fromEntries(Object.entries(st).filter(([k]) => !LOCAL_ONLY.has(k as keyof State)))
 
 export type Sync = { send: (patch: Record<string, unknown>) => void }
@@ -426,7 +451,11 @@ export function useDemo() {
     if (patch.epoch !== undefined && patch.epoch !== p.epoch) { run.current++; clearInterval(iv.current) }
     // A countdown runs only on the device that started it; stop ours if the other side moved on.
     if (patch.me !== undefined && patch.me !== 'yellow') clearInterval(iv.current)
-    const n = { ...p, ...patch }
+    // An empty number from the other phone (it never knew it) must not wipe the one this phone signed in with.
+    const safe = { ...patch }
+    if (safe.mePhone === '' && p.mePhone) delete safe.mePhone
+    if (safe.lanPhone === '' && p.lanPhone) delete safe.lanPhone
+    const n = { ...p, ...safe }
     remote.current.add(n)
     sRef.current = n
     setS(n)
@@ -469,6 +498,9 @@ export function useDemo() {
     upd({ ...(p.hold ? { me: 'hold', noAns: p.noAnsPlan && p.t[0] } : { me: 'yellow', cd: 0 }), ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
     if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], answers)
   }
+
+  const loginOf = (r: LoginRole) => (r === 'me' ? sRef.current.meLogin : sRef.current.lanLogin)
+  const setLogin = (r: LoginRole, L: Partial<Login>) => upd({ [r === 'me' ? 'meLogin' : 'lanLogin']: { ...loginOf(r), ...L } } as Partial<State>)
 
   const runAi1 = async (tx: Tx) => {
     const id = run.current
@@ -601,7 +633,7 @@ export function useDemo() {
     run.current++
     clearInterval(iv.current)
     const k = sRef.current
-    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1 })
+    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, meLogin: DONE_LOGIN, lanLogin: DONE_LOGIN, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1 })
     const start = run.current
     // Pauses kept short (30/11 feedback: the alert took ~15 s); the AI calls themselves run as fast as they can.
     await sleep(300)
@@ -637,7 +669,7 @@ export function useDemo() {
   const restore = () => upd((p) => ({ me: p.mb, con: p.cb }))
 
   const actions = {
-    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, epoch: sRef.current.epoch + 1 }) },
+    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
     setScenario: (id: 'flag' | 'clean') => {
       const tx = id === 'flag' ? TX_FLAG : TX_CLEAN
       const p = sRef.current
@@ -652,7 +684,27 @@ export function useDemo() {
       return { noAnsPlan: on, noAns: on && p.me === 'hold' && p.t[0] }
     }),
     setProfile: (honorific: string, userName: string) => upd({ honorific, userName: userName.slice(0, 20) }),
-    setPhones: (mePhone: string, lanPhone: string) => upd({ mePhone: cleanPhone(mePhone), lanPhone: cleanPhone(lanPhone) }),
+    // Sign-in: number → simulated one-time code (shown on screen, no SMS) → done. Skipping keeps calls simulated.
+    loginType: (r: LoginRole, v: string) => setLogin(r, { draft: v.replace(/\D/g, '').slice(0, 10), err: null }),
+    loginSend: (r: LoginRole) => {
+      const L = loginOf(r)
+      if (!validPhone(L.draft)) { setLogin(r, { err: 'Số điện thoại cần đủ 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.' }); return }
+      setLogin(r, { step: 'otp', code: String(100000 + Math.floor(Math.random() * 900000)), otp: '', err: null })
+    },
+    loginOtp: (r: LoginRole, v: string) => {
+      const otp = v.replace(/\D/g, '').slice(0, 6)
+      const L = loginOf(r)
+      if (otp.length < 6) { setLogin(r, { otp, err: null }); return }
+      if (otp !== L.code) { setLogin(r, { otp, err: 'Mã chưa đúng, xem lại tin nhắn nha.' }); return }
+      saveLogin(r, L.draft)
+      upd({ [r === 'me' ? 'meLogin' : 'lanLogin']: DONE_LOGIN, [r === 'me' ? 'mePhone' : 'lanPhone']: L.draft } as Partial<State>)
+    },
+    loginBack: (r: LoginRole) => setLogin(r, { step: 'phone', otp: '', err: null }),
+    loginSkip: (r: LoginRole) => { saveLogin(r, ''); setLogin(r, DONE_LOGIN) },
+    logout: (r: LoginRole) => {
+      saveLogin(r, null)
+      upd({ [r === 'me' ? 'meLogin' : 'lanLogin']: FRESH_LOGIN, [r === 'me' ? 'mePhone' : 'lanPhone']: '' } as Partial<State>)
+    },
     // A real call happened in the phone's dialer (the page came back after being hidden): no fake call screen,
     // the flow just moves on to what follows a call (Lan picks the outcome, Mẹ waits for her advice).
     afterRealCall: () => upd((p) => ({ talked: true, ...(p.ctx && p.con !== 'home' && p.con !== 'done' && p.con !== 'outcome' ? { con: 'outcome' as ConScreen, me: 'wait' as MeScreen, mb: p.me, cb: p.con } : {}) })),

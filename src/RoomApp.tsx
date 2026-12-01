@@ -97,7 +97,13 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
       }
     }, (l) => {
       setLink(l)
-      if (l === 'online' || l === 'local') r.send({ t: 'hello', role })
+      if (l === 'online' || l === 'local') {
+        r.send({ t: 'hello', role })
+        // A number signed in before the room connected never went out: send this phone's own number now.
+        const key = role === 'me' ? 'mePhone' : 'lanPhone'
+        const own = room.snapshot()[key]
+        if (own) r.send({ t: 'patch', patch: { [key]: own } })
+      }
     })
     roomRef.current = r
     room.attach({ send: (patch) => r.send({ t: 'patch', patch }) })

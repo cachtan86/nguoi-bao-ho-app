@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as I from './icons'
-import { BACKUPS, LIMITS, PERM_LABELS, displayName, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import { BACKUPS, LIMITS, PERM_LABELS, displayName, fmtPhone, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import { Login } from './Login'
 import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
 import { MAX_NOTE, SCENARIO_LABEL, shortVnd, vndWords } from './scenarios'
@@ -201,6 +202,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     </div>
   )
 
+  // Mẹ signs in with her own number first; an invite from Lan waits until she has.
+  if (s.meLogin.step !== 'done') return <Login role="me" L={s.meLogin} a={a} x={x} />
+
   switch (s.me) {
     case 'idle':
       return (<>{homeHeader}
@@ -219,6 +223,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         </div>
         <p className="t1" style={{ fontSize: 34 }}>{x('Lan muốn bảo vệ Mẹ')}</p>
         <p className="mu">{x('Có người lừa Mẹ chuyển tiền, Lan sẽ biết ngay.')}</p>
+        {s.lanPhone && <p className="mu" style={{ fontSize: 16 }}>Lời mời từ số {fmtPhone(s.lanPhone)}</p>}
         <div className="sp" />
         <button className="btn" onClick={a.agree}>Đồng ý</button>
         <button className="btn t" onClick={a.later}>Để sau</button>
@@ -336,7 +341,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: x('Tin lạ, link lạ, Mẹ gửi con xem nha'), icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
             <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi con xem nha</span></span></button>
           <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
-            <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></CallAction>
+            <span>Gọi Lan<br /><span className="tile-sub">{s.lanPhone ? `Số ${fmtPhone(s.lanPhone)}` : 'Gọi ngay cho con'}</span></span></CallAction>
           <div className="sp" />
           <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
             <ShieldImg size={52} />

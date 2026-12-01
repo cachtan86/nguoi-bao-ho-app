@@ -1,5 +1,5 @@
 import * as I from './icons'
-import { HONORIFICS, type Actions, type Derived, type State } from './useDemo'
+import { HONORIFICS, fmtPhone, type Actions, type Derived, type State } from './useDemo'
 import { DEMOS } from './scenarios'
 import { aiConfigured } from './ai'
 import { newCode, readRoom, roomUrl } from './room'
@@ -41,12 +41,14 @@ export function Controls({ s, d, a, reset, showReset = true }: { s: State; d: De
       </div>
     </div>
     <div className="controls">
-      <div className="grp" role="group" aria-label="Gọi thật">
-        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>Gọi thật:</span>
-        <input aria-label="Số điện thoại máy Mẹ" className="seg" style={{ width: 150 }} type="tel" inputMode="tel" autoComplete="off" value={s.mePhone} placeholder="SĐT máy Mẹ" onChange={(e) => a.setPhones(e.target.value, s.lanPhone)} />
-        <input aria-label="Số điện thoại máy Lan" className="seg" style={{ width: 150 }} type="tel" inputMode="tel" autoComplete="off" value={s.lanPhone} placeholder="SĐT máy Lan" onChange={(e) => a.setPhones(s.mePhone, e.target.value)} />
+      <div className="grp" role="group" aria-label="Số đã đăng nhập">
+        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>Đã đăng nhập:</span>
+        <span className="seg" aria-label="Số máy Mẹ">Mẹ: {s.mePhone ? fmtPhone(s.mePhone) : s.meLogin.step === 'done' ? 'không có số' : 'chưa'}</span>
+        {s.meLogin.step === 'done' && <button className="seg" onClick={() => a.logout('me')}>Đăng xuất máy Mẹ</button>}
+        <span className="seg" aria-label="Số máy Lan">Lan: {s.lanPhone ? fmtPhone(s.lanPhone) : s.lanLogin.step === 'done' ? 'không có số' : 'chưa'}</span>
+        {s.lanLogin.step === 'done' && <button className="seg" onClick={() => a.logout('lan')}>Đăng xuất máy Lan</button>}
       </div>
-      <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>Có số thì nút “Gọi” mở trình gọi của điện thoại. Để trống thì cuộc gọi chỉ mô phỏng trên màn hình.</span>
+      <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>Số lấy từ lúc đăng nhập. Có số thì nút “Gọi” mở trình gọi của điện thoại; không có số thì cuộc gọi chỉ mô phỏng trên màn hình.</span>
     </div>
     <div className="controls">
       {showReset && <button className="reset" onClick={reset}><I.Reset size={18} />Làm lại</button>}
