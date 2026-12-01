@@ -8,7 +8,9 @@ import { ChibiHero } from './Splash'
 // Mẹ's photo everywhere on Lan's phone (AI-made portrait, see Faces.tsx).
 const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean }) => <Face who="Mẹ" size={size} ring={ring} />
 
-const Header = () => (<div className="hdr"><span className="hdr-tag">MoMo Gia Đình</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">Lan</p></div>)
+// Same pink header as Mẹ's home: the guardian chibi flies in and hovers in the empty corner.
+const Header = () => (<div className="hdr hdr-fly"><span className="hdr-tag">MoMo Gia Đình</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">Lan</p>
+  <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} /></div>)
 
 function Rows({ d }: { d: Derived }) {
   return (
