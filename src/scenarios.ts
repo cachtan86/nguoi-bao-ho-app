@@ -13,6 +13,12 @@ export type Tx = {
   // false: the QR had no amount, so Mẹ types it in.
   amountInQr?: boolean
   bank?: string
+  // Someone Mẹ has paid before (no "first-time recipient" sign).
+  known?: boolean
+  // How Mẹ entered it: scanned QR (default), typed account number, or pasted message.
+  source?: 'qr' | 'manual' | 'paste'
+  // The whole pasted message: the AI reads it with the note, the screen shows only the note.
+  extra?: string
 }
 
 // Bank BINs (NAPAS) seen most in VietQR codes; others show as "Mã ngân hàng …".
@@ -29,7 +35,7 @@ export const shortVnd = (n: number) =>
 
 // A friend's QR without an amount: Mẹ types the amount herself.
 export const TX_FRIEND_NO_AMOUNT: Tx = {
-  id: 'friend', name: 'LE THI MAI', acc: '0111 222 333', amt: '', amtShort: '', note: 'mừng cưới cháu Mai', momoFlag: false, amountInQr: false,
+  id: 'friend', name: 'LE THI MAI', acc: '0111 222 333', amt: '', amtShort: '', note: 'mừng cưới cháu Mai', momoFlag: false, amountInQr: false, known: true,
   gd: { momo_flag_vao: 'Xanh', nguon: 'chuyen_tien', noi_dung: 'mung cuoi chau Mai', so_tien: null, nguoi_nhan: 'LE THI MAI' },
 }
 
@@ -53,7 +59,74 @@ function tlv(s: string): Record<string, string> {
 export const MAX_NOTE = 140
 export function withNote(tx: Tx, text: string): Tx {
   const note = text.slice(0, MAX_NOTE)
-  return { ...tx, note, gd: { ...tx.gd, noi_dung: deaccent(note.trim() || 'chuyen tien') } }
+  return { ...tx, note, gd: { ...tx.gd, noi_dung: aiText(note, tx.extra) } }
+}
+const aiText = (note: string, extra?: string) => deaccent([note.trim(), extra?.trim()].filter(Boolean).join('. ') || 'chuyen tien')
+
+// "Dán tin nhắn" sample: what a caller sends on Zalo during the call (made-up account, no bank named).
+export const PASTE_SAMPLE = 'Bà chuyển ngay 45.000.000đ vào STK 0123456789, chủ TK NGUYEN VAN A, nội dung: nộp phí hồ sơ vụ án. Làm trong hôm nay, không được nói với ai.'
+
+// Banks Mẹ can pick when typing an account number (01/12).
+export const BANK_LIST = ['Vietcombank', 'VietinBank', 'BIDV', 'Agribank', 'Techcombank', 'MB Bank', 'ACB', 'VPBank', 'TPBank', 'Sacombank', 'VIB', 'SHB']
+// Demo accounts the bank "looks up" by number (the real app gets the name from NAPAS). All names are made up.
+// Looked up by number only, so no real bank is tied to a scam account.
+const MOCK_ACCOUNTS: { acc: string; name: string; flag?: boolean; known?: boolean }[] = [
+  { acc: '0123456789', name: 'NGUYEN VAN A', flag: true },
+  { acc: '0987654321', name: 'TRAN THI B' },
+  { acc: '0111222333', name: 'LE THI MAI', known: true },
+  { acc: '0356789012', name: 'PHAM VAN C' },
+]
+export const lookupAccount = (acc: string) => MOCK_ACCOUNTS.find((m) => m.acc === acc) ?? null
+export const fmtAcc = (acc: string) => (acc.length > 4 ? `${acc.slice(0, 4)} ${acc.slice(4).replace(/(\d{3})(?=\d)/g, '$1 ')}` : acc)
+export const NEW_NAME = 'NGƯỜI NHẬN MỚI'
+
+export type ManualDraft = { bank: string; acc: string; amount: string; note: string; name: string; extra: string; fromPaste: boolean }
+export const EMPTY_MANUAL: ManualDraft = { bank: '', acc: '', amount: '', note: '', name: '', extra: '', fromPaste: false }
+
+// A transfer Mẹ typed in (or pasted): account number, bank, amount and note, the way a caller dictates them.
+export function txFromManual(m: ManualDraft): Tx {
+  const hit = lookupAccount(m.acc)
+  const name = hit?.name ?? (m.name.trim().toUpperCase() || NEW_NAME)
+  const amount = Number(m.amount) || 0
+  const note = m.note.slice(0, MAX_NOTE)
+  return {
+    id: 'manual', name, acc: fmtAcc(m.acc), bank: m.bank || undefined, momoFlag: !!hit?.flag, known: !!hit?.known, amountInQr: true,
+    amt: formatVnd(amount), amtShort: shortVnd(amount), note, source: m.fromPaste ? 'paste' : 'manual', extra: m.extra || undefined,
+    gd: { momo_flag_vao: hit?.flag ? 'Vang' : null, nguon: 'chuyen_tien', noi_dung: aiText(note, m.extra), so_tien: amount, nguoi_nhan: name },
+  }
+}
+
+const BANK_ALIAS: Record<string, string> = { vcb: 'Vietcombank', ctg: 'VietinBank', tcb: 'Techcombank', mbbank: 'MB Bank', mb: 'MB Bank' }
+
+// Reads a pasted Zalo/SMS message for the transfer details (done on the phone, no AI): account number, bank,
+// amount ("45 triệu", "45.000.000đ", "500k"), account holder and the message to put in the transfer.
+export function parseTransferText(text: string): Partial<ManualDraft> {
+  const t = text.replace(/\s+/g, ' ').trim()
+  const plain = deaccent(t).toLowerCase()
+  const out: Partial<ManualDraft> = {}
+  const accKw = /(?:stk|so tai khoan|so tk|tai khoan|tk)\s*(?:so)?\s*[:.-]?\s*(\d[\d .-]{4,24}\d)/.exec(plain)
+  const accAny = /(?<![\d.,])(\d[\d ]{6,22}\d)(?![\d.,]*\s*(?:d\b|vnd|dong|trieu|tr\b|k\b|nghin|ngan))/.exec(plain)
+  const accRaw = (accKw?.[1] ?? accAny?.[1] ?? '').replace(/\D/g, '')
+  if (accRaw.length >= 6 && accRaw.length <= 19) out.acc = accRaw
+  const bank = BANK_LIST.find((b) => new RegExp(`\\b${deaccent(b).toLowerCase().replace(' ', '\\s?')}\\b`).test(plain))
+    ?? BANK_ALIAS[/\b(vcb|ctg|tcb|mbbank|mb)\b/.exec(plain)?.[1] ?? '']
+  if (bank) out.bank = bank
+  const tr = /(\d+(?:[.,]\d+)?)\s*(?:trieu|tr)\b/.exec(plain)
+  const dots = /(\d{1,3}(?:[.,]\d{3})+)\s*(?:d\b|vnd|dong)?/.exec(plain)
+  const k = /(\d+(?:[.,]\d+)?)\s*(?:nghin|ngan|k)\b/.exec(plain)
+  const amount = tr ? Math.round(parseFloat(tr[1].replace(',', '.')) * 1_000_000)
+    : dots ? Number(dots[1].replace(/[.,]/g, ''))
+    : k ? Math.round(parseFloat(k[1].replace(',', '.')) * 1000) : 0
+  if (amount > 0) out.amount = String(amount)
+  const name = /(?:chu tk|chu tai khoan|ten tk|ten nguoi nhan)\s*[:-]?\s*([a-z ]{4,40}?)(?=\s*[,.;]|\s+(?:noi dung|nd|ngan hang|so tien|stk)\b|$)/.exec(plain)
+  if (name) out.name = name[1].trim().toUpperCase()
+  const nd = /(?:noi dung|nd|ghi chu|loi nhan)\s*(?:chuyen khoan|ck)?\s*[:-]?\s*["“]?([^"”.\n]{2,140})/.exec(plain)
+  if (nd) {
+    // deaccent keeps the length (one letter per letter), so the same span of the original keeps its accents.
+    const i = plain.indexOf(nd[1])
+    out.note = (i >= 0 && plain.length === t.length ? t.slice(i, i + nd[1].length) : nd[1]).trim()
+  }
+  return out
 }
 
 export function txFromQr(text: string): Tx {
@@ -83,7 +156,14 @@ export const TX_CLEAN: Tx = {
 }
 
 // The three one-tap demos from G2-05 (G2-05_MockScenarios_3Buttons_Son.json). Inputs only; every result comes from the AI.
-export type Demo = { id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen'; label: string; tx: Tx; answers: string[] }
+export type Demo = {
+  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien'; label: string; tx: Tx; answers: string[]
+  // 01/12: run with "Mẹ tự quyết" (no alert to Lan), or type an account number the way a caller dictates it.
+  mode?: 'tu'; manual?: ManualDraft
+}
+
+// The caller reads out an account number and an amount; the note is "clean" so only the new rule and Mẹ's answer catch it.
+const DICTATED: ManualDraft = { ...EMPTY_MANUAL, bank: 'MB Bank', acc: '0356789012', amount: '45000000', note: 'chuyen tien' }
 
 export const DEMOS: Demo[] = [
   {
@@ -108,10 +188,20 @@ export const DEMOS: Demo[] = [
   {
     id: 'nguoi_quen', label: 'Chuyển cho người quen',
     tx: {
-      id: 'nguoi_quen', name: 'LE THI MAI', acc: '0111 222 333', amt: '2.000.000 đ', amtShort: '2 triệu', note: 'mừng cưới cháu Mai', momoFlag: false, amountInQr: false,
+      id: 'nguoi_quen', name: 'LE THI MAI', acc: '0111 222 333', amt: '2.000.000 đ', amtShort: '2 triệu', note: 'mừng cưới cháu Mai', momoFlag: false, amountInQr: false, known: true,
       gd: { momo_flag_vao: 'Xanh', nguon: 'chuyen_tien', noi_dung: 'mung cuoi chau Mai', so_tien: 2000000, nguoi_nhan: 'LE THI MAI' },
     },
     answers: [],
+  },
+  // 01/12: same QR as "Giả danh công an", but Mẹ chose to decide alone: a strong warning on her phone, nothing sent to Lan.
+  {
+    id: 'tu_quyet', label: 'Mẹ tự quyết', tx: TX_FLAG, mode: 'tu',
+    answers: ['Có, họ nói họ là công an quận', 'Không', 'Ừ đúng rồi, họ đang giữ máy chỉ tôi từng bước', 'Không'],
+  },
+  // 01/12: no QR. The caller dictates an account number and 45 million; Mẹ answers that someone is on the phone.
+  {
+    id: 'goi_dien', label: 'Bị gọi điện, tự nhập STK', tx: txFromManual(DICTATED), manual: DICTATED,
+    answers: ['Không', 'Không', 'Có, họ đang gọi điện đọc số cho tôi nhập', 'Không'],
   },
 ]
 

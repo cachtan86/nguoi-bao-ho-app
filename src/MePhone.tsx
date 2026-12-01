@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as I from './icons'
-import { BACKUPS, LIMITS, PERM_LABELS, displayName, fmtPhone, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import { BACKUPS, LIMITS, PERM_LABELS, displayName, fmtPhone, manualReady, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
 import { Login } from './Login'
 import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
-import { MAX_NOTE, SCENARIO_LABEL, shortVnd, vndWords } from './scenarios'
+import { BANK_LIST, MAX_NOTE, NEW_NAME, PASTE_SAMPLE, SCENARIO_LABEL, fmtAcc, lookupAccount, shortVnd, vndWords } from './scenarios'
 import { Face } from './Faces'
 import { ChibiFill, ChibiHero, ChibiRun } from './Splash'
 import { canListen, useSpeech } from './useSpeech'
@@ -173,11 +173,15 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     }
   }
 
-  const sayPerm = (i: number) => {
+  const sayPerm = (i: number, label: string) => {
     if (s.say === i) { stopSpeaking(); a.setSay(-1); return }
     a.setSay(i)
-    speak(x(PERM_LABELS[i]), () => a.setSay(-1))
+    speak(x(label), () => a.setSay(-1))
   }
+  // "Mẹ tự quyết" keeps only the assistant's question, plus whether Lan may read the history afterwards.
+  const permRows = d.tu
+    ? [{ i: 1, label: PERM_LABELS[1], on: s.t[1], flip: () => a.flipPerm(1) }, { i: 3, label: 'Cho Lan xem lịch sử', on: s.lanHist, flip: a.flipLanHist }]
+    : PERM_LABELS.map((label, i) => ({ i, label, on: s.t[i], flip: () => a.flipPerm(i) }))
 
   // Without an AI answer (offline fallback) the screen keeps the v3 wording.
   const askScenarios = s.askAi.r?.scenarios.length ? s.askAi.r.scenarios : ['hua_loi_nhuan', 'du_cai_file']
@@ -197,7 +201,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       {s.me === 'home' && <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} />}
       {s.me === 'home' && (
         <span style={{ alignSelf: 'flex-start', marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--green)', color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 18, fontWeight: 700 }}>
-          <I.ShieldCheck size={18} sw={2.2} />Có Lan bảo vệ</span>
+          <I.ShieldCheck size={18} sw={2.2} />{d.tu ? x('Trợ lý nhắc Mẹ') : 'Có Lan bảo vệ'}</span>
       )}
     </div>
   )
@@ -229,6 +233,22 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <button className="btn t" onClick={a.later}>Để sau</button>
       </div>)
 
+    case 'mode':
+      return (<div className="scr" style={{ paddingTop: 40 }}>
+        <p className="t1" style={{ fontSize: 32 }}>{x('Lan giúp Mẹ thế nào?')}</p>
+        <p className="mu">Khi có dấu hiệu lừa đảo</p>
+        <button className="mode-card" onClick={() => a.pickMode('cung')}>
+          <span className="mode-ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={28} /></span>
+          <span className="mode-txt"><span className="mode-t">Lan cùng quyết</span><br /><span className="mode-s">{x('Giữ tiền lại, báo Lan gọi Mẹ ngay')}</span></span>
+          <span className="chev"><I.Chevron size={22} /></span></button>
+        <button className="mode-card" onClick={() => a.pickMode('tu')}>
+          <span className="mode-ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.ShieldCheck size={28} /></span>
+          <span className="mode-txt"><span className="mode-t">{x('Mẹ tự quyết')}</span><br /><span className="mode-s">{x('Trợ lý nhắc Mẹ, không báo Lan')}</span></span>
+          <span className="chev"><I.Chevron size={22} /></span></button>
+        <p className="mu" style={{ fontSize: 17 }}>{x('Mẹ đổi lại được trong Quy tắc Mẹ đặt.')}</p>
+        <ChibiFill pose="dung" />
+      </div>)
+
     case 'backup':
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1" style={{ fontSize: 34 }}>Báo thêm cho</p>
@@ -247,6 +267,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'consent':
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Mẹ cho phép')}</p>
+        {d.tu ? (
+          <div className="card row"><ShieldImg size={48} /><div><p className="t2">{x('Mẹ tự quyết')}</p><p className="mu" style={{ fontSize: 17 }}>Lan không nhận cảnh báo</p></div></div>
+        ) : (
         <div className="card" style={{ gap: 10 }}>
           <p className="t2">Ai nhận</p>
           <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
@@ -261,16 +284,17 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             )}
           </div>
         </div>
-        {PERM_LABELS.map((label, i) => (
+        )}
+        {permRows.map(({ i, label, on, flip }) => (
           <div key={label} className="card row" style={{ gap: 12, padding: 14 }}>
-            <button aria-label={`Đọc to: ${x(label)}`} onClick={() => sayPerm(i)}
+            <button aria-label={`Đọc to: ${x(label)}`} onClick={() => sayPerm(i, label)}
               style={{ width: 40, height: 40, flex: 'none', borderRadius: 13, border: 0, background: s.say === i ? 'var(--guardian)' : 'var(--guardian-soft)', color: s.say === i ? '#fff' : 'var(--guardian)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <I.Speaker size={20} /></button>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.35 }}>{x(label)}</span>
               {s.say === i && <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--guardian)' }}>Đang đọc…</span>}
             </div>
-            <Switch on={s.t[i]} label={x(label)} onClick={() => a.flipPerm(i)} />
+            <Switch on={on} label={x(label)} onClick={flip} />
           </div>
         ))}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 0' }}><I.Lock size={22} /><span style={{ fontSize: 18, fontWeight: 700 }}>{x('Lan không xem được ví của Mẹ')}</span></div>
@@ -281,6 +305,10 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'rules':
       return (<div className="scr" style={{ paddingTop: 40 }}>
         <p className="t1">{x('Quy tắc Mẹ đặt')}</p>
+        <div className="seg2" role="group" aria-label="Cách bảo vệ">
+          <button aria-pressed={!d.tu} onClick={() => a.setMode('cung')}>Lan cùng quyết</button>
+          <button aria-pressed={d.tu} onClick={() => a.setMode('tu')}>{x('Mẹ tự quyết')}</button>
+        </div>
         <div className="card">
           <label htmlFor="limit" className="t2" style={{ fontSize: 19 }}>Hạn mức mỗi ngày</label>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, borderBottom: '2px solid var(--brand)' }}>
@@ -297,10 +325,13 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             })}
           </div>
         </div>
-        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Báo Lan lần đầu</span><Switch on={s.first} label="Báo Lan khi chuyển cho người lần đầu" onClick={a.flipFirst} /></div>
-        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Giữ lại chờ Lan</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>
+        <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{d.tu ? 'Nhắc khi chuyển lần đầu' : 'Báo Lan lần đầu'}</span><Switch on={s.first} label={d.tu ? 'Nhắc khi chuyển cho người lần đầu' : 'Báo Lan khi chuyển cho người lần đầu'} onClick={a.flipFirst} /></div>
+        {!d.tu && <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Giữ lại chờ Lan</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>}
         <ChibiFill pose="dung" />
-        <button className="btn" onClick={a.toRecord}>Tiếp tục</button>
+        {/* During setup this leads on to the recording; opened later from the home screen it just closes. */}
+        {s.con === 'waiting'
+          ? <button className="btn" onClick={a.toRecord}>Tiếp tục</button>
+          : <button className="btn" onClick={a.meHome}>Xong</button>}
       </div>)
 
     case 'record':
@@ -343,10 +374,11 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
             <span>Gọi Lan<br /><span className="tile-sub">{s.lanPhone ? `Số ${fmtPhone(s.lanPhone)}` : 'Gọi ngay cho con'}</span></span></CallAction>
           <div className="sp" />
-          <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
+          <button className="card row" onClick={a.toRulesHome} style={{ background: 'var(--guardian-soft)', border: 0, textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
             <ShieldImg size={52} />
-            <div><p className="t2" style={{ color: 'var(--guardian)' }}>{x('Đang bảo vệ Mẹ')}</p><p className="mu">{d.histText}</p></div>
-          </div>
+            <div style={{ flex: 1, minWidth: 0 }}><p className="t2" style={{ color: 'var(--guardian)' }}>{x('Đang bảo vệ Mẹ')}</p><p className="mu">{d.histText}</p></div>
+            <span className="chev" style={{ color: 'var(--guardian)' }}><I.Chevron size={22} /></span>
+          </button>
         </div></>)
 
     case 'qr':
@@ -355,6 +387,13 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <div className="scr">
           <p className="mu" style={{ textAlign: 'center' }}>Đưa mã QR vào giữa khung</p>
           <QrScanner onText={onQrText} demoScanning={s.qrScanning} />
+          <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>Không có mã QR?</p>
+          <button className="tile" style={{ minHeight: 68, fontSize: 19 }} disabled={!!s.demo} onClick={a.toManual}>
+            <span className="ic" style={{ width: 46, height: 46, background: 'var(--brand-bg)', color: 'var(--brand)' }}><I.Send size={22} /></span>
+            <span>Nhập số tài khoản<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Ngân hàng, số tài khoản, số tiền</span></span></button>
+          <button className="tile" style={{ minHeight: 68, fontSize: 19 }} disabled={!!s.demo} onClick={a.toPaste}>
+            <span className="ic" style={{ width: 46, height: 46, background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Copy size={22} /></span>
+            <span>Dán tin nhắn<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Tin Zalo, SMS có số tài khoản</span></span></button>
           <div className="sp" />
           <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>Bản thử: chọn một mã mẫu</p>
           <button className="tile" style={{ minHeight: 72, fontSize: 19 }} disabled={!!s.demo} onClick={() => a.scanSample('nguoi_la')}>
@@ -378,9 +417,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <span className="tag mm">MoMo</span><span style={{ fontSize: 17, color: 'var(--text-2)' }}>Chưa thấy rủi ro ở người nhận</span></div>
       )
       return (<>
-        <BackBar title="Chuyển tiền" onBack={a.toQr} />
+        <BackBar title="Chuyển tiền" onBack={a.backFromTransfer} />
         <div className="scr">
-          <div className="card row"><Avatar ch={d.rcpInit} size={52} font={20} bg="#F0E9EE" color="var(--text)" /><div><p className="t2" style={{ fontSize: 19 }}>{d.rcpName}</p><p className="mu" style={{ fontSize: 17 }}>{d.rcpAcc}</p></div></div>
+          <div className="card row"><Avatar ch={d.rcpInit} size={52} font={20} bg="#F0E9EE" color="var(--text)" /><div><p className="t2" style={{ fontSize: 19 }}>{d.rcpName}</p><p className="mu" style={{ fontSize: 17 }}>{d.typed && s.tx.bank ? `${d.rcpAcc}, ${s.tx.bank}` : d.rcpAcc}</p></div></div>
           {s.tx.amountInQr === false ? (
             <div className="card">
               <label htmlFor="amount" className="mu" style={{ fontSize: 17 }}>{x('Mẹ nhập số tiền')}</label>
@@ -395,7 +434,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <div className="card">
               <p className="mu" style={{ fontSize: 17 }}>Số tiền</p><p style={{ fontSize: 32, fontWeight: 700 }}>{d.amt}</p>
               {s.tx.gd.so_tien ? <span className="amount-words">{vndWords(s.tx.gd.so_tien)}</span> : null}
-              <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>Số tiền có sẵn trong mã QR</span>
+              {d.typed
+                ? <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--text-2)', background: '#F0E9EE', borderRadius: 999, padding: '4px 10px' }}>{x('Mẹ tự nhập')}</span>
+                : <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>Số tiền có sẵn trong mã QR</span>}
             </div>
           )}
           <div className="card">
@@ -435,6 +476,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
               {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
               {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
+              {d.newBig && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Người nhận lần đầu, số tiền lớn</span>}
             </div>
           )}
           <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
@@ -496,14 +538,117 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'yellow':
       return (<div className="scr ctr" style={{ paddingTop: 72 }}>
         <ChibiHero />
-        <p className="t1">Nên hỏi Lan trước</p><p className="mu">{d.yellowText}</p>
+        <p className="t1">{d.tu ? x('Mẹ xem kỹ trước khi chuyển') : 'Nên hỏi Lan trước'}</p><p className="mu">{d.yellowText}</p>
         {s.t[0] && <GuardianNote text={d.notifyText} />}
         <div className="sp" />
         <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />Gọi Lan</CallAction>
         <button className="btn o" onClick={a.meCancel}>Hủy chuyển</button>
         <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
-        {d.stillLocked && <p className="mu" style={{ fontSize: 16 }}>{x('Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
+        {d.stillLocked && <p className="mu" style={{ fontSize: 16 }}>{x(d.tu ? 'Dừng lại 30 giây cho chắc nha.' : 'Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
       </div>)
+
+    case 'warn':
+      // "Mẹ tự quyết" with two or more signs: a strong warning on Mẹ's phone only. Lan is not alerted or asked;
+      // "Vẫn chuyển" opens after a 30-second pause instead.
+      return (<div className="scr" style={{ paddingTop: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <ChibiHero size={92} />
+          <div style={{ minWidth: 0 }}>
+            <p className="mu" style={{ fontSize: 16 }}>{x('Mẹ định chuyển')}</p>
+            <p className="t2" style={{ fontSize: 22, fontWeight: 700 }}>{d.amtShort}</p>
+            <p style={{ fontSize: 17, fontWeight: 600, overflowWrap: 'anywhere' }}>cho {d.rcpName}</p>
+          </div>
+        </div>
+        <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
+        {d.newBig && <GuardianNote text="Người nhận lần đầu, số tiền lớn" />}
+        <button onClick={togglePlay} aria-pressed={playing}
+          style={{ alignSelf: 'flex-start', minHeight: 48, borderRadius: 999, border: 0, padding: '0 18px 0 8px', background: playing ? 'var(--guardian)' : 'var(--guardian-soft)', color: playing ? '#fff' : 'var(--guardian)', display: 'flex', alignItems: 'center', gap: 10, fontSize: 18, fontWeight: 600 }}>
+          <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#fff', color: 'var(--guardian)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><I.Play size={14} /></span>
+          {playing ? x('Đang phát lời Mẹ dặn') : x('Lời Mẹ dặn')}</button>
+        <p className="mu" style={{ fontSize: 16 }}>{x('Mẹ đang tự quyết nên Lan chưa được báo.')}</p>
+        <div className="sp" />
+        <div className="actions">
+          <button className="btn r" onClick={a.meCancel}>Hủy chuyển</button>
+          <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn o"><I.Phone size={22} />Gọi Lan</CallAction>
+          <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
+          {d.stillLocked && <p className="mu" style={{ fontSize: 16, textAlign: 'center' }}>{x('Dừng lại 30 giây cho chắc nha.')}</p>}
+        </div>
+      </div>)
+
+    case 'manual': {
+      // Typing an account number the way a caller reads it out (or checking what was read from a pasted message).
+      const m = s.manual
+      const hit = m.acc.length >= 6 ? lookupAccount(m.acc) : null
+      const shownName = hit?.name ?? (m.name || NEW_NAME)
+      const ready = manualReady(m)
+      return (<>
+        <BackBar title="Nhập số tài khoản" onBack={a.toQr} />
+        <div className="scr">
+          {m.fromPaste && <GuardianNote text={x('Con đã điền từ tin Mẹ dán, Mẹ xem lại nha')} />}
+          <div className="card" style={{ gap: 10 }}>
+            <label htmlFor="bank" className="mu" style={{ fontSize: 17 }}>Ngân hàng</label>
+            <select id="bank" className="field-select" value={m.bank} disabled={!!s.demo} onChange={(e) => a.setManual({ bank: e.target.value })}>
+              <option value="">Chọn ngân hàng</option>
+              {BANK_LIST.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <label htmlFor="acc" className="mu" style={{ fontSize: 17, marginTop: 4 }}>Số tài khoản</label>
+            <input id="acc" className="amount-input acc-input" inputMode="numeric" autoComplete="off" placeholder="Nhập số" disabled={!!s.demo}
+              value={fmtAcc(m.acc)} onChange={(e) => a.setManual({ acc: e.target.value })} />
+            {m.acc.length >= 6 && (
+              <div className="rcp-row" aria-live="polite">
+                <Avatar ch={shownName[0]} size={44} font={18} bg="#F0E9EE" color="var(--text)" />
+                <div style={{ minWidth: 0 }}>
+                  <p className="t2" style={{ fontSize: 18 }}>{shownName}</p>
+                  {hit?.flag ? <span className="rcp-tag warn"><span className="tag mm">MoMo</span>Tài khoản rủi ro</span>
+                    : hit?.known ? <span className="rcp-tag ok">{x('Người quen của Mẹ')}</span>
+                    : <span className="rcp-tag">{hit || m.name ? 'Người nhận lần đầu' : 'Chưa tra được tên'}</span>}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="card">
+            <label htmlFor="manual-amount" className="mu" style={{ fontSize: 17 }}>Số tiền</label>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, borderBottom: '2px solid var(--brand)' }}>
+              <input id="manual-amount" className="amount-input" style={{ borderBottom: 0, minWidth: 0 }} inputMode="numeric" autoComplete="off" placeholder="0" disabled={!!s.demo}
+                value={m.amount ? Number(m.amount).toLocaleString('vi-VN') : ''} onChange={(e) => a.setManual({ amount: e.target.value })} />
+              <span style={{ fontSize: 30, fontWeight: 700 }} aria-hidden="true">đ</span>
+            </div>
+            {Number(m.amount) > 0 && <span className="amount-words" aria-live="polite">{vndWords(Number(m.amount))}</span>}
+          </div>
+          <div className="card">
+            <label htmlFor="manual-note" className="mu" style={{ fontSize: 17 }}>Lời nhắn</label>
+            <textarea id="manual-note" className="note-input" rows={1} maxLength={MAX_NOTE} autoComplete="off" enterKeyHint="done" disabled={!!s.demo}
+              ref={fitNote} placeholder={x('Mẹ ghi lời nhắn ở đây')} value={m.note}
+              onChange={(e) => { a.setManual({ note: e.target.value.replace(/\s*\n\s*/g, ' ') }); fitNote(e.target) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
+          </div>
+          <div className="sp" />
+          <div className="actions">
+            <button className="btn" onClick={a.submitManual} disabled={!ready || !!s.demo}>{ready ? 'Tiếp tục' : 'Nhập đủ thông tin để tiếp tục'}</button>
+          </div>
+        </div>
+      </>)
+    }
+
+    case 'paste':
+      return (<>
+        <BackBar title="Dán tin nhắn" onBack={a.toQr} />
+        <div className="scr">
+          <label htmlFor="paste" className="t2">{x('Mẹ dán tin nhắn có số tài khoản vào đây')}</label>
+          <textarea id="paste" value={s.paste} onChange={(e) => a.setPaste(e.target.value)} rows={6} maxLength={1000} disabled={!!s.demo}
+            placeholder="Ví dụ: Chuyển 45.000.000đ vào STK 0123456789, nội dung …"
+            style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CCD5', font: 'inherit', resize: 'vertical' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 15, color: 'var(--text-2)' }}>Bản thử:</span>
+            <button className="seg" onClick={() => a.setPaste(PASTE_SAMPLE)} disabled={!!s.demo}>Dùng tin mẫu</button>
+          </div>
+          <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Con chỉ đọc số tài khoản, ngân hàng, số tiền, nội dung. Mẹ đừng dán mã OTP nha.')}</p>
+          {s.pasteErr && <p className="err">{x(s.pasteErr)}</p>}
+          <ChibiFill pose="dung" />
+          {s.pasteErr && <button className="btn t" onClick={a.toManual}>Nhập tay</button>}
+          <button className="btn" disabled={!s.paste.trim() || !!s.demo} onClick={a.readPaste}>Đọc thông tin</button>
+        </div>
+      </>)
 
     case 'hold':
       return (<div className="scr ctr" style={{ paddingTop: s.lanMsg ? 20 : 40 }}>

@@ -117,10 +117,21 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           <ChibiFill pose="chay" />
         </div></>)
 
-    case 'home':
+    case 'home': {
+      // 01/12 "Mẹ tự quyết": Lan gets no live alerts; she sees the history only if Mẹ allowed it.
+      const tu = s.mode === 'tu'
+      const showHist = !tu || s.lanHist
       return (<><Header />
         <div className="scr">
-          {d.lanHistory.length === 0 ? (
+          {tu && (
+            <div className="card ctr" style={{ padding: showHist ? '18px 18px' : '28px 20px', gap: 10 }}>
+              {!showHist && <ChibiHero size={120} />}
+              <p className="t2" style={{ fontSize: 21 }}>Mẹ chọn tự quyết</p>
+              <p className="mu">Trợ lý nhắc Mẹ khi có dấu hiệu lừa. Bạn không nhận cảnh báo tức thời.</p>
+              {!showHist && <p className="mu" style={{ fontSize: 16 }}>Mẹ chưa cho xem lịch sử cảnh báo.</p>}
+            </div>
+          )}
+          {!showHist ? null : d.lanHistory.length === 0 ? (
             <div className="card ctr" style={{ padding: '28px 20px', gap: 12 }}>
               <ChibiHero size={130} />
               <p className="t2" style={{ fontSize: 22 }}>Mẹ đang an toàn</p>
@@ -143,9 +154,9 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
               ))}
             </div>
           )}
-          <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>{s.mePhone ? `${fmtPhone(s.mePhone)}, Người Bảo Hộ đang bật` : 'Người Bảo Hộ đang bật'}</p></div>
+          <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>{(s.mePhone ? `${fmtPhone(s.mePhone)}, ` : '') + (tu ? 'Mẹ tự quyết' : 'Người Bảo Hộ đang bật')}</p></div>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--green)' }} aria-label="Đang bật" /></div>
-          {s.blockedList.length > 0 && (
+          {showHist && s.blockedList.length > 0 && (
             <button className="card row" onClick={a.toBlocked} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
               <span style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--red-bg, #FDE7E7)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><I.Ban size={26} /></span>
               <div style={{ flex: 1 }}><p className="t2">Mẹ đã chặn {s.blockedList.length} vụ</p><p className="mu" style={{ fontSize: 17 }}>Xem tên, số tài khoản để trình báo</p></div>
@@ -153,8 +164,9 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
             </button>
           )}
           <div className="sp" />
-          <p className="mu" style={{ textAlign: 'center', fontSize: 17 }}>Bạn chỉ nhận tin khi Mẹ có dấu hiệu bị lừa.</p>
+          <p className="mu" style={{ textAlign: 'center', fontSize: 17 }}>{tu ? 'Mẹ đổi được cách bảo vệ trên máy Mẹ.' : 'Bạn chỉ nhận tin khi Mẹ có dấu hiệu bị lừa.'}</p>
         </div></>)
+    }
 
     case 'alert':
       return (<>

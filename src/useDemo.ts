@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { aiConfigured, hoiLai, nhanDien, tomTat, type Anh, type GiaoDich, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
 import { ai_2_hoi_thoai_muc_vang as AI2 } from '../supabase/functions/_shared/prompts.json'
-import { ASK_SAMPLES, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, shortVnd, withNote, type Demo, type Tx } from './scenarios'
+import { ASK_SAMPLES, EMPTY_MANUAL, MAX_NOTE, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, parseTransferText, shortVnd, txFromManual, withNote, type Demo, type ManualDraft, type Tx } from './scenarios'
 
 // The transfer as it will be sent: a typed amount replaces the empty one from a QR without an amount.
 export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
@@ -13,6 +13,7 @@ export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
 export type MeScreen =
   | 'idle' | 'invite' | 'backup' | 'consent' | 'rules' | 'record' | 'home' | 'qr' | 'transfer' | 'verdict' | 'ai' | 'ack' | 'yellow' | 'hold'
   | 'ask' | 'askLink' | 'scan' | 'askBad' | 'askOk' | 'incoming' | 'callOut' | 'inCall' | 'wait' | 'advice' | 'result'
+  | 'mode' | 'warn' | 'manual' | 'paste'
 export type AskInput =
   | { kind: 'anh'; image: Anh & { preview: string } } | { kind: 'anhMau' }
   | { kind: 'link'; text: string } | { kind: 'linkMau' } | { kind: 'noi'; text: string }
@@ -56,6 +57,12 @@ export type State = {
   meLogin: Login; lanLogin: Login
   // Every alert Lan received, newest first, with how it ended (review 30/11: Lan's home said "no alerts" after one).
   history: Hist[]; flow: number
+  // 01/12: "cung" = Lan cùng quyết (hold the money, alert Lan); "tu" = Mẹ tự quyết (the assistant warns, Lan is not alerted).
+  mode: 'cung' | 'tu'
+  // In "tu" mode Lan may still read the alert history afterwards, only if Mẹ turns this on.
+  lanHist: boolean
+  // Typing an account number or pasting a message (kept on this phone only).
+  manual: ManualDraft; paste: string; pasteErr: string | null
 }
 
 export type LoginRole = 'me' | 'lan'
@@ -83,6 +90,7 @@ const init = (): State => ({
   verdict: null, adv: null, res: null, cd: 0, noAns: false, readOn: false, blocked: 0, warns: 0, hotline: false, blockedList: [],
   tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
   backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
+  mode: 'cung', lanHist: false, manual: EMPTY_MANUAL, paste: '', pasteErr: null,
   ...(() => {
     const me = savedLogin('me'), lan = savedLogin('lan')
     return { mePhone: me ?? '', lanPhone: lan ?? '', meLogin: me === null ? FRESH_LOGIN : DONE_LOGIN, lanLogin: lan === null ? FRESH_LOGIN : DONE_LOGIN }
@@ -151,10 +159,33 @@ const SIGN_TEXT: Record<string, string> = {
   doa_phap_ly: 'tự xưng công an, dọa nạt', hua_loi_nhuan: 'hứa lãi cao', ep_khan_cap: 'giục chuyển gấp',
   giu_bi_mat: 'dặn giữ bí mật', du_cai_file: 'dụ cài ứng dụng lạ', link_gia: 'gửi link thanh toán lạ', gia_nguoi_than: 'giả làm người thân',
 }
+// 01/12 (team decision): a first-time recipient with a large amount (5 million or more, or over Mẹ's daily limit)
+// counts as one sign, so a "clean" note dictated by a caller still gets the one key question.
+export const BIG_AMOUNT = 5_000_000
+export function isNewBig(s: State): boolean {
+  if (!s.first || s.tx.known) return false
+  const n = finalTx(s).gd.so_tien ?? 0
+  return n > 0 && (n >= BIG_AMOUNT || (s.limit > 0 && n > s.limit * 1_000_000))
+}
+
 function signsOf(s: State): string[] {
   const sc = s.ctx === 'ask' ? s.askAi.r?.scenarios ?? [] : s.ai1.r?.scenarios ?? (s.tx.momoFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
-  return sc.map((k) => SIGN_TEXT[k]).filter(Boolean)
+  const out = sc.map((k) => SIGN_TEXT[k]).filter(Boolean)
+  if (s.ctx !== 'ask' && isNewBig(s)) out.push('người nhận lần đầu, số tiền lớn')
+  return out
 }
+
+// Account number typed or pasted: digits only, amount without leading zeros.
+export const cleanManual = (m: ManualDraft): ManualDraft => ({
+  ...m, acc: m.acc.replace(/\D/g, '').slice(0, 19), amount: m.amount.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11),
+  note: m.note.slice(0, MAX_NOTE), name: m.name.slice(0, 40),
+})
+export const manualReady = (m: ManualDraft) => !!m.bank && m.acc.length >= 6 && Number(m.amount) > 0
+
+// "Mẹ tự quyết" turns off alerts to Lan and the hold-for-Lan rule, and needs no second contact.
+const modePatch = (p: State, mode: State['mode']): Partial<State> => mode === 'tu'
+  ? { mode, t: [false, p.t[1], false], hold: false, backup: null }
+  : { mode, t: [true, p.t[1], p.t[2]], hold: true, lanHist: false }
 
 export function blockEntry(s: State): Blocked {
   const now = new Date()
@@ -186,8 +217,9 @@ const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${Str
 
 function alertLan(s: State, level: Exclude<AlertLevel, null>, extra: Partial<State>): Partial<State> {
   const base: Partial<State> = { ctx: s.ctx || 'transfer', level, ...extra }
-  if (s.t[0]) {
-    base.con = level === 'strong' ? 'alert' : 'mild'
+  if (s.t[0]) base.con = level === 'strong' ? 'alert' : 'mild'
+  // "Mẹ tự quyết": nothing reaches Lan now; the case is only kept for her history if Mẹ allowed it.
+  if (s.t[0] || (s.mode === 'tu' && s.lanHist)) {
     const ctx = base.ctx
     const fx = finalTx(s)
     const title = ctx === 'ask'
@@ -221,7 +253,8 @@ export function derive(s: State) {
   const firstOn = isSplit && s.first
   // limit 0 (box emptied) means no daily limit.
   const overOn = isSplit && s.limit > 0 && TODAY_SENT > s.limit
-  const cleanTrig = firstOn || overOn
+  const newBig = isNewBig(s)
+  const cleanTrig = firstOn || overOn || newBig
   const ai1Level = s.ai1.st === 'done' ? s.ai1.r!.level : null
   const objective = isFlag || cleanTrig || ai1Level === 'Vang' || ai1Level === 'Do'
   const fx = finalTx(s)
@@ -252,6 +285,7 @@ export function derive(s: State) {
       dot: 'var(--guardian)',
     })
     if (isSplit) rows.push({ k: 'Khác thường', v: 'MoMo chưa gắn cờ, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
+    if (newBig) rows.push({ k: 'Người nhận mới', v: 'Lần đầu chuyển cho người này, số tiền lớn', dot: 'var(--yellow)' })
     if (said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
     if (s.contra && s.tx.note) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
     if (!s.t[1] && isFlag && s.tx.note) rows.push({ k: 'Dấu hiệu', v: `Lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
@@ -322,14 +356,14 @@ export function derive(s: State) {
   let holdText = s.t[0] ? 'Lan đã được báo và sẽ gọi Mẹ.' : 'Mẹ đã tắt báo Lan. Mẹ tự gọi Lan nhé.'
   if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài MoMo, hoặc tự hủy chuyển.'
   // Two or more signs together (MoMo's flag counts as one) hold the money straight away, no questions.
-  const signalCount = new Set(s.ai1.r?.scenarios ?? []).size + (isFlag ? 1 : 0)
+  const signalCount = new Set(s.ai1.r?.scenarios ?? []).size + (isFlag ? 1 : 0) + (newBig ? 1 : 0)
   const holdNow = ai1Level === 'Do' || signalCount >= 2
 
   const M = s.me, C = s.con
   let aiMe = 'Bước này không dùng AI'
   // One short line each (fits a 360px phone): what the AI is doing now, or what to tap next.
   if (M === 'transfer') aiMe = s.ai1.st === 'loading' ? 'AI-1 đang đọc lời nhắn…' : 'AI-1 nhận diện chiêu lừa'
-  else if (M === 'verdict') aiMe = 'AI-1 nhận diện chiêu lừa'
+  else if (M === 'verdict' || M === 'warn') aiMe = 'AI-1 nhận diện chiêu lừa'
   else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 đang hiểu câu trả lời…' : 'AI-2 hỏi lại 1 câu'
   else if (M === 'scan' || M === 'askBad' || M === 'askOk') aiMe = 'AI-1 đọc ảnh, link, lời kể'
   if (s.ruleNote && (M === 'ai' || M === 'askBad' || M === 'askOk' || M === 'yellow' || M === 'hold' || M === 'ack')) aiMe = s.ruleNote
@@ -342,6 +376,7 @@ export function derive(s: State) {
   if (s.demo) hint = 'Đang chạy thử, AI thật làm từng bước…'
   else if (C === 'start') hint = 'Bấm “Mời Mẹ” hoặc một nút “Bấm thử 1 chạm”'
   else if (M === 'invite') hint = 'Máy Mẹ: bấm “Đồng ý”'
+  else if (M === 'mode') hint = 'Mẹ chọn cách Lan giúp khi có dấu hiệu lừa'
   else if (M === 'backup') hint = 'Chọn người được báo khi Lan không nghe máy'
   else if (M === 'consent') hint = 'Bấm loa để nghe đọc, gạt để tắt từng quyền'
   else if (M === 'rules') hint = 'Mẹ tự chọn hạn mức và quy tắc'
@@ -354,11 +389,14 @@ export function derive(s: State) {
   else if (C === 'alert') hint = 'Máy Lan: bấm “Gọi Mẹ”'
   else if (C === 'mild') hint = 'Lan: gọi Mẹ hoặc bấm “Đã xem”'
   else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được'
-  else if (M === 'qr') hint = 'Quét mã QR hoặc chọn một mã mẫu'
-  else if (M === 'transfer') hint = s.tx.amountInQr === false ? 'Nhập số tiền rồi bấm “Chuyển”' : 'Số tiền có sẵn trong mã QR'
+  else if (M === 'qr') hint = 'Quét mã QR, nhập số tài khoản hoặc dán tin'
+  else if (M === 'manual') hint = 'Nhập số tài khoản như khi bị đọc qua điện thoại'
+  else if (M === 'paste') hint = 'Dán tin nhắn có số tài khoản, hoặc dùng tin mẫu'
+  else if (M === 'warn') hint = '“Vẫn chuyển” mở sau 30 giây dừng lại'
+  else if (M === 'transfer') hint = s.tx.source === 'manual' || s.tx.source === 'paste' ? 'Mẹ xem lại rồi bấm “Tiếp tục”' : s.tx.amountInQr === false ? 'Nhập số tiền rồi bấm “Chuyển”' : 'Số tiền có sẵn trong mã QR'
   else if (M === 'verdict') hint = 'Người Bảo Hộ báo kết quả, Mẹ chọn bước tiếp'
   else if (M === 'ai') hint = 'Bấm Có/Không hoặc nói câu trả lời'
-  else if (M === 'yellow') hint = s.cd > 0 && !s.talked ? '“Vẫn chuyển” mở sau 10 phút (chạy nhanh)' : 'Giờ Mẹ có thể tự quyết'
+  else if (M === 'yellow') hint = s.cd > 0 && !s.talked ? (s.mode === 'tu' ? '“Vẫn chuyển” mở sau 30 giây dừng lại' : '“Vẫn chuyển” mở sau 10 phút (chạy nhanh)') : 'Giờ Mẹ có thể tự quyết'
   else if (M === 'ask') hint = 'Gửi ảnh, link hoặc nói. Có sẵn ảnh mẫu'
   else if (M === 'askLink') hint = 'Dán link hoặc tin nhắn rồi bấm Gửi'
   else if (M === 'scan') hint = 'Trợ lý đang xem…'
@@ -384,12 +422,13 @@ export function derive(s: State) {
     noAnsBusy: !!s.demo,
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
     sendLabel: objective ? 'Tiếp tục' : 'Chuyển',
-    proceedLabel: holdNow ? (s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
+    proceedLabel: holdNow ? (s.mode === 'tu' ? 'Xem cảnh báo' : s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
+    newBig, tu: s.mode === 'tu', typed: s.tx.source === 'manual' || s.tx.source === 'paste',
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,
     stillLabel: stillLocked ? `Vẫn chuyển sau ${mmss(s.cd)}` : 'Vẫn chuyển',
-    askNotifyText: x(s.t[0] ? 'Đã báo Lan' : 'Mẹ đã tắt báo Lan'),
+    askNotifyText: x(s.mode === 'tu' ? 'Mẹ tự quyết, Lan chưa được báo' : s.t[0] ? 'Đã báo Lan' : 'Mẹ đã tắt báo Lan'),
   }
 }
 
@@ -400,7 +439,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'Có lỗi, th�
 // Keys never sent to the other device: the photo preview is large and only matters where it was picked;
 // sign-in progress belongs to each phone. Since 01/12 (team decision) the signed-in numbers themselves are
 // shared through the room, so Lan's phone can call Mẹ's real number and the other way round.
-const LOCAL_ONLY = new Set<keyof State>(['askPreview', 'meLogin', 'lanLogin'])
+const LOCAL_ONLY = new Set<keyof State>(['askPreview', 'meLogin', 'lanLogin', 'manual', 'paste', 'pasteErr'])
 const shareable = (st: Partial<State>) => Object.fromEntries(Object.entries(st).filter(([k]) => !LOCAL_ONLY.has(k as keyof State)))
 
 export type Sync = { send: (patch: Record<string, unknown>) => void }
@@ -450,7 +489,7 @@ export function useDemo() {
     const p = sRef.current
     if (patch.epoch !== undefined && patch.epoch !== p.epoch) { run.current++; clearInterval(iv.current) }
     // A countdown runs only on the device that started it; stop ours if the other side moved on.
-    if (patch.me !== undefined && patch.me !== 'yellow') clearInterval(iv.current)
+    if (patch.me !== undefined && patch.me !== 'yellow' && patch.me !== 'warn') clearInterval(iv.current)
     // An empty number from the other phone (it never knew it) must not wipe the one this phone signed in with.
     const safe = { ...patch }
     if (safe.mePhone === '' && p.mePhone) delete safe.mePhone
@@ -481,6 +520,17 @@ export function useDemo() {
     }, 100)
   }
 
+  // "Mẹ tự quyết": a 30-second pause (real seconds) before "Vẫn chuyển", so Mẹ can calm down without Lan.
+  const startCool = () => {
+    clearInterval(iv.current)
+    upd({ cd: 30 })
+    iv.current = window.setInterval(() => {
+      const c = sRef.current.cd - 1
+      if (c <= 0) clearInterval(iv.current)
+      upd({ cd: Math.max(0, c) })
+    }, 1000)
+  }
+
   const summarize = async (gd: GiaoDich, scenarios: string[], answers: string[] | null, level: 'Vang' | 'Do' = 'Do') => {
     const id = run.current
     if (!aiConfigured) { upd({ ai3: { st: 'error', err: 'Chưa nối Trợ lý AI.' } }); return }
@@ -495,6 +545,12 @@ export function useDemo() {
 
   const strongTransfer = (extra: Partial<State>, answers: string[] | null) => {
     const p = sRef.current
+    // "Mẹ tự quyết": a strong warning on Mẹ's phone only; nothing is held for Lan and Lan is not called.
+    if (p.mode === 'tu') {
+      upd({ me: 'warn', ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
+      startCool()
+      return
+    }
     upd({ ...(p.hold ? { me: 'hold', noAns: p.noAnsPlan && p.t[0] } : { me: 'yellow', cd: 0 }), ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
     if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], answers)
   }
@@ -548,7 +604,7 @@ export function useDemo() {
       strongTransfer(base, answers)
     } else if (level === 'Vang') {
       upd({ ...base, me: 'yellow', ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
-      startCd(p.hold)
+      if (p.mode === 'tu') startCool(); else startCd(p.hold)
     } else {
       upd({ ...base, me: 'ack', paid: true, contra: p.tx.momoFlag, ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
     }
@@ -633,15 +689,36 @@ export function useDemo() {
     run.current++
     clearInterval(iv.current)
     const k = sRef.current
-    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, meLogin: DONE_LOGIN, lanLogin: DONE_LOGIN, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1 })
+    put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, meLogin: DONE_LOGIN, lanLogin: DONE_LOGIN, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1,
+      // The one-tap demos run "Lan cùng quyết" unless the demo itself is the "Mẹ tự quyết" one.
+      mode: demo.mode ?? 'cung', ...(demo.mode === 'tu' ? { t: [false, true, false] as State['t'], hold: false } : {}) })
     const start = run.current
     // Pauses kept short (30/11 feedback: the alert took ~15 s); the AI calls themselves run as fast as they can.
     await sleep(300)
     if (start !== run.current) return
-    upd({ me: 'qr', qrScanning: true })
-    await sleep(1100)
-    if (start !== run.current) return
-    const r = await goTransfer(demo.tx)
+    let r: NhanDien | null
+    if (demo.manual) {
+      // No QR: the caller reads out the account number, Mẹ types it digit by digit, then the amount and note.
+      const m = demo.manual
+      upd({ me: 'manual', manual: { ...EMPTY_MANUAL, bank: m.bank } })
+      await sleep(700)
+      for (let i = 1; i <= m.acc.length; i++) {
+        if (start !== run.current) return
+        upd({ manual: { ...sRef.current.manual, acc: m.acc.slice(0, i) } })
+        await sleep(110)
+      }
+      await sleep(400)
+      if (start !== run.current) return
+      upd({ manual: { ...sRef.current.manual, amount: m.amount, note: m.note } })
+      await sleep(1100)
+      if (start !== run.current) return
+      r = await goTransfer(txFromManual(sRef.current.manual))
+    } else {
+      upd({ me: 'qr', qrScanning: true })
+      await sleep(1100)
+      if (start !== run.current) return
+      r = await goTransfer(demo.tx)
+    }
     const id = run.current
     if (demo.tx.amountInQr === false && demo.tx.gd.so_tien) {
       await sleep(700)
@@ -711,7 +788,25 @@ export function useDemo() {
     toBackup: () => upd({ me: 'backup' }),
     invite: () => upd({ con: 'waiting', me: 'invite' }),
     later: () => upd({ con: 'start', me: 'idle' }),
-    agree: () => upd({ me: 'backup' }),
+    agree: () => upd({ me: 'mode' }),
+    // 01/12: Mẹ picks how Lan helps; "Lan cùng quyết" goes on to the second contact, "Mẹ tự quyết" straight to permissions.
+    pickMode: (mode: State['mode']) => upd((p) => ({ ...modePatch(p, mode), me: mode === 'tu' ? 'consent' : 'backup' })),
+    setMode: (mode: State['mode']) => upd((p) => modePatch(p, mode)),
+    flipLanHist: () => upd((p) => ({ lanHist: !p.lanHist })),
+    toRulesHome: () => upd({ me: 'rules' }),
+    toManual: () => upd({ me: 'manual', manual: EMPTY_MANUAL }),
+    toPaste: () => upd({ me: 'paste', paste: '', pasteErr: null }),
+    setManual: (m: Partial<ManualDraft>) => upd((p) => ({ manual: cleanManual({ ...p.manual, ...m }) })),
+    submitManual: () => { const m = sRef.current.manual; if (manualReady(m)) void goTransfer(txFromManual(m)) },
+    setPaste: (text: string) => upd({ paste: text.slice(0, 1000), pasteErr: null }),
+    // Pull the account number, bank, amount and note out of the pasted message; Mẹ checks them on the next screen.
+    readPaste: () => {
+      const text = sRef.current.paste.trim()
+      const got = parseTransferText(text)
+      if (!got.acc) { upd({ pasteErr: 'Con chưa thấy số tài khoản trong tin này. Mẹ nhập tay nha.' }); return }
+      upd({ me: 'manual', manual: cleanManual({ ...EMPTY_MANUAL, ...got, extra: text.slice(0, 500), fromPaste: true }) })
+    },
+    backFromTransfer: () => upd((p) => (p.tx.source === 'manual' || p.tx.source === 'paste' ? { me: 'manual' } : { me: 'qr', qrScanning: false })),
     pickBackup: (backup: string | null) => upd({ backup, me: 'consent' }),
     lanNudge: () => upd({ lanMsg: true }),
     flipPerm: (i: number) => upd((p) => { const t = [...p.t] as State['t']; t[i] = !t[i]; return { t } }),
@@ -826,7 +921,7 @@ export function result(s: State, amtShort: string) {
     canceled: { title: 'Mẹ an toàn rồi', text: `Đã hủy chuyển ${amtShort}.`, bg: 'var(--green-bg)', color: 'var(--green)' },
     sentOk: { title: `Đã chuyển ${amtShort}`, text: 'Lan xác nhận an toàn.', bg: 'var(--green-bg)', color: 'var(--green)' },
     sentPlain: { title: `Đã chuyển ${amtShort}`, text: 'Giao dịch thành công.', bg: 'var(--green-bg)', color: 'var(--green)' },
-    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: '#F0E9EE', color: 'var(--text-2)' },
+    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.mode === 'tu' ? 'Mẹ đã tự quyết.' : s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: '#F0E9EE', color: 'var(--text-2)' },
     reported: { title: 'Đã gửi phản ánh', text: 'MoMo sẽ kiểm tra giao dịch này.', bg: 'var(--green-bg)', color: 'var(--green)' },
     deleted: { title: 'Mẹ an toàn rồi', text: 'Đã xóa tin lạ.', bg: 'var(--green-bg)', color: 'var(--green)' },
     none: { title: 'Mẹ yên tâm nhé', text: 'Lan luôn ở đây.', bg: 'var(--green-bg)', color: 'var(--green)' },

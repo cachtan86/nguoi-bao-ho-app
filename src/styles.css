@@ -140,6 +140,22 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .note-input:focus{border-bottom-color:var(--brand)}
 .note-input::placeholder{color:var(--muted);font-weight:500}
 .note-input:disabled{opacity:1;-webkit-text-fill-color:var(--text)}
+/* 01/12: how Lan helps (two big choices), the mode switch in the rules, typing an account number. */
+.mode-card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:var(--text);background:#fff;border:1.5px solid var(--border);border-radius:20px;padding:16px;cursor:pointer}
+.mode-card:hover,.mode-card:focus-visible{border-color:var(--brand)}
+.mode-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}
+.mode-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mode-t{font-size:20px;font-weight:700}
+.mode-s{font-size:16px;color:var(--text-2);line-height:1.35}
+.seg2{display:flex;background:#F0E9EE;border-radius:999px;padding:4px;gap:4px}
+.seg2 button{flex:1;min-height:46px;border:0;border-radius:999px;background:transparent;font:inherit;font-size:17px;font-weight:700;color:var(--text-2);white-space:nowrap;cursor:pointer}
+.seg2 button[aria-pressed="true"]{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(49,49,49,.12)}
+.field-select{width:100%;font:inherit;font-size:19px;font-weight:600;color:var(--text);background:#fff;border:1.5px solid #D9CCD5;border-radius:12px;padding:10px 12px;min-height:48px}
+.acc-input{font-size:26px;letter-spacing:.02em}
+.rcp-row{display:flex;align-items:center;gap:12px;background:#FBF6F9;border-radius:14px;padding:10px 12px}
+.rcp-tag{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--text-2)}
+.rcp-tag.warn{color:var(--yellow-text)}
+.rcp-tag.ok{color:var(--green)}
 /* Sign-in: number, then a simulated one-time code. */
 .login-hero{display:flex;justify-content:center;margin:4px 0 -4px}
 .sms-sim{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--border);border-radius:18px;padding:14px 16px;box-shadow:0 6px 18px rgba(49,49,49,.06)}
