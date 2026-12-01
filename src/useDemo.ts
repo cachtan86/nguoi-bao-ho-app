@@ -422,7 +422,7 @@ export function derive(s: State) {
     noAnsBusy: !!s.demo,
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
     sendLabel: objective ? 'Tiếp tục' : 'Chuyển',
-    proceedLabel: holdNow ? (s.mode === 'tu' ? 'Xem cảnh báo' : s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
+    proceedLabel: holdNow ? (s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
     newBig, tu: s.mode === 'tu', typed: s.tx.source === 'manual' || s.tx.source === 'paste',
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
@@ -637,7 +637,10 @@ export function useDemo() {
     if (sRef.current.ai1.st === 'loading' || derive(sRef.current).needAmount) return
     // Lock in a typed amount so every later screen and the AI summary use it.
     upd({ tx: finalTx(sRef.current) })
-    if (!derive(sRef.current).objective) { upd({ me: 'result', res: 'sentPlain' }); return }
+    const d = derive(sRef.current)
+    if (!d.objective) { upd({ me: 'result', res: 'sentPlain' }); return }
+    // "Mẹ tự quyết" with two or more signs: straight to the warning (it already shows the finding).
+    if (sRef.current.mode === 'tu' && d.holdNow) { strongTransfer({}, null); return }
     upd({ me: 'verdict' })
   }
 

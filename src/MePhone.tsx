@@ -123,6 +123,12 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
   const splash = useSplash()
   // Anything that moves Mẹ off the home screen (a demo, an alert, a call) drops a pending splash.
   useEffect(() => { if (s.me !== 'home') splash.cancel() }, [s.me])
+  // The warning ("Mẹ tự quyết") plays Mẹ's own reminder as soon as it opens, and stops when she leaves it.
+  useEffect(() => {
+    if (s.me !== 'warn') return
+    playReminder()
+    return () => { audio.current?.pause(); stopSpeaking(); setPlaying(false) }
+  }, [s.me])
   // Never stuck on "Lan đang xem lại…": after 2 minutes go back to the money on hold.
   useEffect(() => {
     if (s.me !== 'wait') return
@@ -145,7 +151,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
   }
 
   useEffect(() => {
-    if (s.me !== 'ai') { audio.current?.pause(); stopSpeaking(); setPlaying(false) }
+    // The warning screen keeps (and stops) its own reminder.
+    if (s.me !== 'ai' && s.me !== 'warn') { audio.current?.pause(); stopSpeaking(); setPlaying(false) }
     speech.cancel()
     speech.clearError()
   }, [s.me])
@@ -153,6 +160,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
   // Without a recording (skipped, or no microphone), the same sentence is read by the built-in voice.
   const togglePlay = () => {
     if (playing) { audio.current?.pause(); stopSpeaking(); setPlaying(false); return }
+    playReminder()
+  }
+  function playReminder() {
     setPlaying(true)
     if (rec.url) {
       const el = new Audio(rec.url)
