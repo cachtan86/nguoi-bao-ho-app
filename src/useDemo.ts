@@ -171,7 +171,7 @@ export function isNewBig(s: State): boolean {
 function signsOf(s: State): string[] {
   const sc = s.ctx === 'ask' ? s.askAi.r?.scenarios ?? [] : s.ai1.r?.scenarios ?? (s.tx.momoFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
   const out = sc.map((k) => SIGN_TEXT[k]).filter(Boolean)
-  if (s.ctx !== 'ask' && isNewBig(s)) out.push('người nhận lần đầu, số tiền lớn')
+  if (s.ctx !== 'ask' && isNewBig(s)) out.push('lần đầu chuyển, số tiền lớn')
   return out
 }
 
@@ -388,7 +388,7 @@ export function derive(s: State) {
   else if (C === 'alert' && M === 'hold' && !s.noAns) hint = 'Lan: bấm “Gọi Mẹ” hoặc “Nhắn chữ”'
   else if (C === 'alert') hint = 'Máy Lan: bấm “Gọi Mẹ”'
   else if (C === 'mild') hint = 'Lan: gọi Mẹ hoặc bấm “Đã xem”'
-  else if (M === 'hold') hint = 'Mẹ tự gọi Lan hoặc tự hủy được'
+  else if (M === 'hold') hint = 'Mẹ gọi Lan, hủy, hoặc vẫn chuyển sau 10 phút'
   else if (M === 'qr') hint = 'Quét mã QR, nhập số tài khoản hoặc dán tin'
   else if (M === 'manual') hint = 'Nhập số tài khoản như khi bị đọc qua điện thoại'
   else if (M === 'paste') hint = 'Dán tin nhắn có số tài khoản, hoặc dùng tin mẫu'
@@ -489,7 +489,7 @@ export function useDemo() {
     const p = sRef.current
     if (patch.epoch !== undefined && patch.epoch !== p.epoch) { run.current++; clearInterval(iv.current) }
     // A countdown runs only on the device that started it; stop ours if the other side moved on.
-    if (patch.me !== undefined && patch.me !== 'yellow' && patch.me !== 'warn') clearInterval(iv.current)
+    if (patch.me !== undefined && patch.me !== 'yellow' && patch.me !== 'warn' && patch.me !== 'hold') clearInterval(iv.current)
     // An empty number from the other phone (it never knew it) must not wipe the one this phone signed in with.
     const safe = { ...patch }
     if (safe.mePhone === '' && p.mePhone) delete safe.mePhone
@@ -552,6 +552,7 @@ export function useDemo() {
       return
     }
     upd({ ...(p.hold ? { me: 'hold', noAns: p.noAnsPlan && p.t[0] } : { me: 'yellow', cd: 0 }), ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
+    if (p.hold) startCd(true)
     if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], answers)
   }
 
@@ -921,7 +922,7 @@ export function result(s: State, amtShort: string) {
     canceled: { title: 'Mẹ an toàn rồi', text: `Đã hủy chuyển ${amtShort}.`, bg: 'var(--green-bg)', color: 'var(--green)' },
     sentOk: { title: `Đã chuyển ${amtShort}`, text: 'Lan xác nhận an toàn.', bg: 'var(--green-bg)', color: 'var(--green)' },
     sentPlain: { title: `Đã chuyển ${amtShort}`, text: 'Giao dịch thành công.', bg: 'var(--green-bg)', color: 'var(--green)' },
-    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.mode === 'tu' ? 'Mẹ đã tự quyết.' : s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: '#F0E9EE', color: 'var(--text-2)' },
+    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.mode === 'tu' ? 'Giao dịch thành công.' : s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: '#F0E9EE', color: 'var(--text-2)' },
     reported: { title: 'Đã gửi phản ánh', text: 'MoMo sẽ kiểm tra giao dịch này.', bg: 'var(--green-bg)', color: 'var(--green)' },
     deleted: { title: 'Mẹ an toàn rồi', text: 'Đã xóa tin lạ.', bg: 'var(--green-bg)', color: 'var(--green)' },
     none: { title: 'Mẹ yên tâm nhé', text: 'Lan luôn ở đây.', bg: 'var(--green-bg)', color: 'var(--green)' },

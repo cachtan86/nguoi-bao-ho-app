@@ -126,9 +126,8 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           {tu && (
             <div className="card ctr" style={{ padding: showHist ? '18px 18px' : '28px 20px', gap: 10 }}>
               {!showHist && <ChibiHero size={120} />}
-              <p className="t2" style={{ fontSize: 21 }}>Mẹ chọn tự quyết</p>
-              <p className="mu">Trợ lý nhắc Mẹ khi có dấu hiệu lừa. Bạn không nhận cảnh báo tức thời.</p>
-              {!showHist && <p className="mu" style={{ fontSize: 16 }}>Mẹ chưa cho xem lịch sử cảnh báo.</p>}
+              <p className="t2" style={{ fontSize: 21 }}>Mẹ tự quyết</p>
+              <p className="mu">Bạn không nhận cảnh báo</p>
             </div>
           )}
           {!showHist ? null : d.lanHistory.length === 0 ? (
@@ -164,7 +163,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
             </button>
           )}
           <div className="sp" />
-          <p className="mu" style={{ textAlign: 'center', fontSize: 17 }}>{tu ? 'Mẹ đổi được cách bảo vệ trên máy Mẹ.' : 'Bạn chỉ nhận tin khi Mẹ có dấu hiệu bị lừa.'}</p>
+          <p className="mu" style={{ textAlign: 'center', fontSize: 17 }}>{tu ? '' : 'Bạn chỉ nhận tin khi Mẹ có dấu hiệu bị lừa.'}</p>
         </div></>)
     }
 

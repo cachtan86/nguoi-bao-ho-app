@@ -18,8 +18,8 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 - Quy tắc đã chốt:
   - Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi.
   - 1 dấu hiệu: hỏi đúng 1 câu. Trả lời Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
-  - Từ 01/12 (nhóm duyệt): người nhận lần đầu + số tiền từ 5 triệu trở lên (hoặc vượt hạn mức Mẹ đặt) tính là 1 dấu hiệu (`isNewBig` trong `useDemo.ts`, tắt được bằng công tắc “Báo Lan lần đầu”). Người nhận quen (`known`) không tính.
-  - Ở mức Vàng, "Vẫn chuyển" chỉ mở sau 10 phút hoặc khi Mẹ đã nói chuyện với Lan.
+  - Từ 01/12 (nhóm duyệt): người nhận lần đầu + số tiền từ 5 triệu trở lên (hoặc vượt hạn mức Mẹ đặt) tính là 1 dấu hiệu (`isNewBig` trong `useDemo.ts`, tắt được bằng công tắc “Báo Lan lần đầu”). Người nhận quen (`known`) không tính. Không hiện thành dòng riêng: khi chỉ có dấu hiệu này, thẻ Trợ lý ghi “Cần hỏi lại”.
+  - Ở mức Vàng, và từ 01/12 cả ở màn giữ tiền (Đỏ, "Lan cùng quyết"), "Vẫn chuyển" mở sau 10 phút hoặc khi Mẹ đã nói chuyện với Lan: Lan đã được báo nhưng Mẹ vẫn là người quyết.
   - Báo Lan: "Cần gọi ngay" chỉ khi có giao dịch đang bị giữ/đã chuyển; Mẹ chỉ nhận tin lạ (Hỏi Trợ lý) thì "Cần để ý".
   - Hai cách bảo vệ (01/12), Mẹ chọn ngay sau khi đồng ý lời mời, đổi lại được trong Quy tắc: "Lan cùng quyết" (`mode: 'cung'`, luồng giữ tiền + báo Lan như trên) và "Mẹ tự quyết" (`mode: 'tu'`): từ 2 dấu hiệu chỉ hiện cảnh báo mạnh trên máy Mẹ (màn `warn`), không giữ chờ Lan, không báo Lan, "Vẫn chuyển" mở sau 30 giây; Lan chỉ xem lịch sử nếu Mẹ bật "Cho Lan xem lịch sử". Nút demo 1 chạm chạy "Lan cùng quyết", trừ nút "Mẹ tự quyết".
   - AI-1 có 7 kịch bản (thêm `link_gia`, `gia_nguoi_than` ngày 30/11). Đổi danh sách thì sửa cả `prompts.json`, `core.ts`, `SCENARIO_LABEL` và chạy lại `eval_30_ca.mjs`.

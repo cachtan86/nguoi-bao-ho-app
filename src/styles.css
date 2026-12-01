@@ -141,10 +141,10 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .note-input::placeholder{color:var(--muted);font-weight:500}
 .note-input:disabled{opacity:1;-webkit-text-fill-color:var(--text)}
 /* 01/12: how Lan helps (two big choices), the mode switch in the rules, typing an account number. */
-.mode-card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:var(--text);background:#fff;border:1.5px solid var(--border);border-radius:20px;padding:16px;cursor:pointer}
+.mode-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--text);background:#fff;border:1.5px solid var(--border);border-radius:20px;padding:16px 14px;cursor:pointer}
 .mode-card:hover,.mode-card:focus-visible{border-color:var(--brand)}
-.mode-ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}
-.mode-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mode-ic{width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none}
+.mode-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mode-txt br{display:none}
 .mode-t{font-size:20px;font-weight:700}
 .mode-s{font-size:16px;color:var(--text-2);line-height:1.35}
 .seg2{display:flex;background:#F0E9EE;border-radius:999px;padding:4px;gap:4px}
