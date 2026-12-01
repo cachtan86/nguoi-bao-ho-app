@@ -212,8 +212,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
   }
 
   const homeHeader = (
-    <div className={s.me === 'home' ? 'hdr hdr-fly' : 'hdr'}><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">{displayName(s.honorific, s.userName)}</p>
-      {s.me === 'home' && <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} />}
+    // Every pink greeting header (first screen and home) has the flying chibi, like Lan's.
+    <div className="hdr hdr-fly"><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">{displayName(s.honorific, s.userName)}</p>
+      <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} />
       {s.me === 'home' && (
         <span style={{ alignSelf: 'flex-start', marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--green)', color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 18, fontWeight: 700 }}>
           <I.ShieldCheck size={18} sw={2.2} />{d.tu ? x('Trợ lý nhắc Mẹ') : 'Có Lan bảo vệ'}</span>
