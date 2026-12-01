@@ -38,6 +38,7 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 
 - **Mẹ tự nhập lời nhắn** ở màn Chuyển tiền (sẵn lời trong mã QR, sửa được, tối đa 140 ký tự). Mẹ ngừng gõ khoảng 0,7 giây thì Trợ lý (AI-1) đọc lại lời nhắn mới; trong lúc đó nút Chuyển tạm khóa.
 - Màn chính máy Mẹ và các màn đầu của máy Lan có chibi bay trên phần đầu hồng; ô Người Bảo Hộ dùng khiên cắt từ chibi.
+- Chibi lấp chỗ trống ở các màn còn rộng (Báo thêm cho, Mẹ cho phép, Quy tắc Mẹ đặt, Hỏi Trợ lý, Dán link, Đã ghi nhận, Lan khuyên Mẹ, máy Lan chờ Mẹ đồng ý, Kết quả cuộc gọi). Chibi tự ẩn khi khoảng trống dưới 110px (máy nhỏ, đang mở bàn phím) nên không đẩy nút xuống.
 - Máy Lan: "MoMo Gia Đình" thành nhãn nhỏ, "Chào buổi sáng" xuống dòng riêng. Bỏ dấu chấm giữa "·" ở mọi câu chữ, viết lại bằng dấu phẩy hoặc câu liền.
 
 ## Công nghệ

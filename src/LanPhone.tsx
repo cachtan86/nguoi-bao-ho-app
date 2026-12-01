@@ -3,7 +3,7 @@ import * as I from './icons'
 import { reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
 import { CallAction, CallBtn } from './MePhone'
 import { Face } from './Faces'
-import { ChibiHero } from './Splash'
+import { ChibiFill, ChibiHero } from './Splash'
 
 // Mẹ's photo everywhere on Lan's phone (AI-made portrait, see Faces.tsx).
 const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean }) => <Face who="Mẹ" size={size} ring={ring} />
@@ -112,6 +112,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
               <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--brand)' }} /><span style={{ width: 10, height: 10, borderRadius: '50%', background: '#E3B3CE' }} /><span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--border)' }} />
             </div>
           </div>
+          <ChibiFill pose="chay" />
         </div></>)
 
     case 'home':
@@ -221,7 +222,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
       return (<div className="scr" style={{ paddingTop: 56 }}>
         <p className="t1">Kết quả cuộc gọi</p>
         <p className="mu">Lan khuyên, Mẹ là người quyết định.</p>
-        <div className="sp" />
+        <ChibiFill pose="dung" />
         <button className="btn r" onClick={a.scam} style={{ minHeight: 68 }}>{d.scamLabel}</button>
         <button className="btn o" onClick={a.safe} style={{ minHeight: 68 }}>{d.safeLabel}</button>
         <div className="card row" style={{ gap: 12, marginTop: 8 }}>

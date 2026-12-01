@@ -5,7 +5,7 @@ import type { Recorder } from './useRecorder'
 import { speak, stopSpeaking } from './speak'
 import { MAX_NOTE, SCENARIO_LABEL, shortVnd, vndWords } from './scenarios'
 import { Face } from './Faces'
-import { ChibiHero, ChibiRun } from './Splash'
+import { ChibiFill, ChibiHero, ChibiRun } from './Splash'
 import { canListen, useSpeech } from './useSpeech'
 import { prepareImage } from './image'
 import { QrScanner } from './QrScanner'
@@ -235,7 +235,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <span className="chev"><I.Chevron size={22} /></span></button>
           ))}
         </div>
-        <div className="sp" />
+        <ChibiFill pose="dung" />
         <button className="btn t" onClick={() => a.pickBackup(null)}>Bỏ qua, chỉ báo Lan</button>
       </div>)
 
@@ -269,7 +269,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           </div>
         ))}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 0' }}><I.Lock size={22} /><span style={{ fontSize: 18, fontWeight: 700 }}>{x('Lan không xem được ví của Mẹ')}</span></div>
-        <div className="sp" />
+        <ChibiFill pose="bay" />
         <button className="btn" onClick={() => { stopSpeaking(); a.toRules() }}>Tiếp tục</button>
       </div>)
 
@@ -294,7 +294,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         </div>
         <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Báo Lan lần đầu</span><Switch on={s.first} label="Báo Lan khi chuyển cho người lần đầu" onClick={a.flipFirst} /></div>
         <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>Giữ lại chờ Lan</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>
-        <div className="sp" />
+        <ChibiFill pose="dung" />
         <button className="btn" onClick={a.toRecord}>Tiếp tục</button>
       </div>)
 
@@ -485,7 +485,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <div className="big" style={{ background: '#F0E9EE', color: 'var(--text-2)' }}><I.Check size={46} /></div>
         <p className="t1">Đã ghi nhận</p><p className="mu">Giao dịch đi tiếp.</p>
         {s.t[0] && <div style={{ marginTop: 8 }}><GuardianNote text={d.notifyText} /></div>}
-        <div className="sp" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
+        <ChibiFill pose="bay" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
       </div>)
 
     case 'yellow':
@@ -539,6 +539,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <button className="seg" onClick={() => a.ask({ kind: 'linkMau' })}>Dùng link mẫu</button>
           </div>
           <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Con sẽ đọc ảnh, chữ Mẹ gửi. Mẹ đừng gửi mật khẩu, mã OTP nha.')}</p>
+          <ChibiFill pose="bay" />
         </div>
       </>)
 
@@ -551,7 +552,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             placeholder="Ví dụ: https://… hoặc nội dung tin nhắn"
             style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CCD5', font: 'inherit', resize: 'vertical' }} />
           {s.askAi.st === 'error' && <p className="err">{x(`${s.askAi.err} Mẹ thử lại nhé.`)}</p>}
-          <div className="sp" />
+          <ChibiFill pose="dung" />
           <button className="btn" disabled={!linkText.trim()} onClick={() => a.ask({ kind: 'link', text: linkText.trim() })}>Gửi cho Trợ lý</button>
         </div>
       </>)
@@ -644,7 +645,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<div className="scr ctr" style={{ paddingTop: 72 }}>
         <Face who="Lan" size={104} />
         <p className="t1">{x(adv.title)}</p><p className="mu">{x(adv.text)}</p>
-        <div className="sp" />
+        <ChibiFill pose="bay" />
         <button className="btn" onClick={a.advPrimary} style={{ background: adv.bg }}>{adv.pLabel}</button>
         {adv.sLabel && <button className="btn t" onClick={a.advSecondary}>{x(adv.sLabel)}</button>}
       </div>)

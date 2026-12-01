@@ -10,6 +10,12 @@ export const ChibiHero = ({ pose = 'dung', size = 150 }: { pose?: 'dung' | 'bay'
   <img src={`/chibi-${pose}.webp`} alt="" className="chibi-hero" width={size} height={size} style={{ width: size, height: size }} />
 )
 
+// Fills an empty stretch of a screen with the chibi. It takes the spacer's place and hides itself
+// when the gap is too small (small phone, open keyboard), so it never pushes buttons off screen.
+export const ChibiFill = ({ pose = 'dung' }: { pose?: 'dung' | 'bay' | 'chay' }) => (
+  <div className="sp chibi-fill" aria-hidden="true"><img src={`/chibi-${pose}.webp`} alt="" /></div>
+)
+
 // The team's own chibi mascot running back and forth along the bottom of a waiting screen.
 export const ChibiRun = () => (
   <div className="chibi-run" aria-hidden="true"><img src="/chibi-chay.webp" alt="" width={118} height={97} /></div>
