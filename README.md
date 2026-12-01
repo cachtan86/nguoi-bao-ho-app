@@ -68,7 +68,7 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 
 **Tài sản do nhóm tự làm trong cuộc thi:** toàn bộ mã nguồn trong `src/` và `supabase/`, 3 system prompt và 11 ca test (`prompts.json`, G1-03), thiết kế giao diện App v3, dữ liệu mẫu (tên, số tài khoản, số tiền đều là ví dụ).
 
-**Hình ảnh:** linh vật Người Bảo Hộ (`public/mascot-*.webp`, `public/chibi-*.webp`, `favicon.png`) do nhóm tạo bằng công cụ AI tạo ảnh, rồi tách nền, cắt và nén lại cho app. Ảnh chân dung Mẹ, Lan và người nhận tin (`public/faces/*.webp`) là ảnh minh họa nhóm tạo bằng công cụ AI tạo ảnh, không phải người có thật; đã bỏ các ảnh có logo. Font Momo Trust là font mã nguồn mở (OFL-1.1) cài qua npm. Không dùng logo, linh vật hay hình minh họa gốc của MoMo.
+**Hình ảnh:** linh vật Người Bảo Hộ (`public/mascot-*.webp`, `public/chibi-*.webp`, `favicon.png`, cái khiên `public/shield.webp` cắt từ ảnh chibi) do nhóm tạo bằng công cụ AI tạo ảnh, rồi tách nền, cắt và nén lại cho app. Ảnh chân dung Mẹ, Lan và người nhận tin (`public/faces/*.webp`) là ảnh minh họa nhóm tạo bằng công cụ AI tạo ảnh, không phải người có thật; đã bỏ các ảnh có logo. Font Momo Trust là font mã nguồn mở (OFL-1.1) cài qua npm. Không dùng logo, linh vật hay hình minh họa gốc của MoMo.
 
 **Công cụ AI đã dùng khi làm sản phẩm:**
 - Claude Code (Anthropic): viết code, test, deploy, soạn tài liệu.

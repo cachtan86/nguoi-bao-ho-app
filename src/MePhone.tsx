@@ -89,6 +89,11 @@ function Ai1Card({ s, d, onRetry }: { s: State; d: Derived; onRetry: () => void 
   )
 }
 
+// The guardian's own shield (cut from the chibi artwork) in place of a generic shield icon.
+const ShieldImg = ({ size }: { size: number }) => (
+  <img src="/shield.webp" alt="" width={Math.round(size * 0.76)} height={size} style={{ height: size, width: 'auto', flex: 'none', filter: 'drop-shadow(0 3px 6px rgba(236,47,150,.25))' }} />
+)
+
 const GuardianNote = ({ text }: { text: string }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="tag nb">Người Bảo Hộ</span><span style={{ fontSize: 18, fontWeight: 600, color: 'var(--guardian)' }}>{text}</span></div>
 )
@@ -194,7 +199,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <div className="scr">
           <div className="sp" />
           <img src="/mascot-banner.webp" alt="Linh vật Người Bảo Hộ" className="mascot-banner" />
-          <div className="card row"><div className="ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Shield size={28} /></div><div><p className="t2">Người Bảo Hộ</p><p className="mu">Chưa bật · chờ lời mời từ con</p></div></div>
+          <div className="card row"><ShieldImg size={56} /><div><p className="t2">Người Bảo Hộ</p><p className="mu">Chưa bật · chờ con mời</p></div></div>
           <div className="sp" />
         </div></>)
 
@@ -326,7 +331,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span>Gọi Lan<br /><span className="tile-sub">Gọi ngay cho con</span></span></CallAction>
           <div className="sp" />
           <div className="card row" style={{ background: 'var(--guardian-soft)', border: 0 }}>
-            <I.ShieldCheck size={30} />
+            <ShieldImg size={52} />
             <div><p className="t2" style={{ color: 'var(--guardian)' }}>{x('Đang bảo vệ Mẹ')}</p><p className="mu">{d.histText}</p></div>
           </div>
         </div></>)
