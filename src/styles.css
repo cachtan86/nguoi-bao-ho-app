@@ -156,6 +156,18 @@ a{color:var(--brand)}a:hover{color:var(--brand-icon)}
 .rcp-tag{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--text-2)}
 .rcp-tag.warn{color:var(--yellow-text)}
 .rcp-tag.ok{color:var(--green)}
+/* 01/12 tối: someone may control Mẹ's phone through a strange link. */
+.pending-note{display:flex;align-items:center;gap:10px;background:var(--yellow-bg);border:1.5px solid var(--yellow);border-radius:14px;padding:10px 12px;font-size:16px;color:var(--yellow-text)}
+.pending-note span{flex:1;min-width:0;line-height:1.35}
+.lock-card{background:var(--red-bg);border:1.5px solid var(--red)}
+.lock-ic{width:44px;height:44px;border-radius:14px;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.remote-warn{display:flex;align-items:center;gap:10px;background:var(--red-bg);border:1.5px solid var(--red);border-radius:14px;padding:10px 14px;font-size:17px;font-weight:700;color:var(--red-text)}
+.pend-card{background:var(--yellow-bg);border:1.5px solid var(--yellow);gap:10px}
+.face-frame{width:200px;height:200px;border-radius:50%;border:5px dashed var(--brand);color:var(--brand);background:#fff;display:flex;align-items:center;justify-content:center;animation:facePulse 1.2s ease-in-out infinite}
+.face-frame.ok{border-style:solid;border-color:var(--green);color:var(--green);animation:none}
+.face-frame.fail{border-style:solid;border-color:var(--red);color:var(--red);animation:none}
+@keyframes facePulse{50%{transform:scale(1.04);border-color:var(--guardian)}}
+@media (prefers-reduced-motion:reduce){.face-frame{animation:none}}
 /* Sign-in: number, then a simulated one-time code. */
 .login-hero{display:flex;justify-content:center;margin:4px 0 -4px}
 .sms-sim{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--border);border-radius:18px;padding:14px 16px;box-shadow:0 6px 18px rgba(49,49,49,.06)}

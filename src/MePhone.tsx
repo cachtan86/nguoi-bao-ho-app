@@ -191,9 +191,12 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     speak(x(label), () => a.setSay(-1))
   }
   // "Mẹ tự quyết" keeps only the assistant's question, plus whether Lan may read the history afterwards.
-  const permRows = d.tu
-    ? [{ i: 1, label: PERM_LABELS[1], on: s.t[1], flip: () => a.flipPerm(1) }, { i: 3, label: 'Cho Lan xem lịch sử', on: s.lanHist, flip: a.flipLanHist }]
-    : PERM_LABELS.map((label, i) => ({ i, label, on: s.t[i], flip: () => a.flipPerm(i) }))
+  const permRows = [
+    ...(d.tu
+      ? [{ i: 1, label: PERM_LABELS[1], on: s.t[1], flip: () => a.flipPerm(1) }, { i: 3, label: 'Cho Lan xem lịch sử', on: s.lanHist, flip: a.flipLanHist }]
+      : PERM_LABELS.map((label, i) => ({ i, label, on: s.t[i], flip: () => a.flipPerm(i) }))),
+    { i: 4, label: 'Cho Lan tạm khóa ví', on: s.lanLock, flip: a.flipLanLock },
+  ]
 
   // Without an AI answer (offline fallback) the screen keeps the v3 wording.
   const askScenarios = s.askAi.r?.scenarios.length ? s.askAi.r.scenarios : ['hua_loi_nhuan', 'du_cai_file']
@@ -320,18 +323,24 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <button aria-pressed={!d.tu} onClick={() => a.setMode('cung')}>Lan cùng quyết</button>
           <button aria-pressed={d.tu} onClick={() => a.setMode('tu')}>{x('Mẹ tự quyết')}</button>
         </div>
+        {d.pendingText && (
+          <div className="pending-note" role="status">
+            <span><b>Chờ 24 giờ:</b> {x(d.pendingText)}</span>
+            <button className="seg" onClick={a.cancelPending}>Hủy</button>
+          </div>
+        )}
         <div className="card">
           <label htmlFor="limit" className="t2" style={{ fontSize: 19 }}>Hạn mức mỗi ngày</label>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, borderBottom: '2px solid var(--brand)' }}>
             <input id="limit" className="amount-input" style={{ borderBottom: 0, minWidth: 0, fontSize: 28 }} inputMode="numeric" autoComplete="off" placeholder="0"
-              value={s.limit > 0 ? Math.round(s.limit * 1_000_000).toLocaleString('vi-VN') : ''} onChange={(e) => a.setLimitVnd(e.target.value)} />
+              value={d.limitShown > 0 ? Math.round(d.limitShown * 1_000_000).toLocaleString('vi-VN') : ''} onChange={(e) => a.setLimitVnd(e.target.value)} />
             <span style={{ fontSize: 28, fontWeight: 700 }} aria-hidden="true">đ</span>
           </div>
-          <span className="amount-words" aria-live="polite">{s.limit > 0 ? vndWords(Math.round(s.limit * 1_000_000)) : 'Không giới hạn'}</span>
+          <span className="amount-words" aria-live="polite">{d.limitShown > 0 ? vndWords(Math.round(d.limitShown * 1_000_000)) : 'Không giới hạn'}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="mu" style={{ fontSize: 16, flex: 'none' }}>Gợi ý</span>
             {LIMITS.map((v) => {
-              const on = s.limit === v
+              const on = d.limitShown === v
               return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 44, borderRadius: 999, fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CCD5'}` }}>{v} triệu</button>
             })}
           </div>
@@ -376,10 +385,17 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       if (splash.view) return splash.view
       return (<>{homeHeader}
         <div className="scr home">
+          {s.locked && (
+            <div className="card row lock-card" role="alert">
+              <span className="lock-ic"><I.Lock size={24} /></span>
+              <p className="t2" style={{ flex: 1, minWidth: 0, fontSize: 18 }}>Lan đã tạm khóa chuyển tiền</p>
+              <button className="seg" onClick={a.unlock}>Mở khóa</button>
+            </div>
+          )}
           <div className="sp" />
-          <button className="tile big-tile" onClick={() => splash.open({ title: 'Chuyển tiền', sub: x('Mẹ nhớ xem kỹ người nhận nha'), icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: '#fff' }}><I.Send size={44} /></span> }, a.toQr)}>
+          <button className="tile big-tile" disabled={s.locked} onClick={() => splash.open({ title: 'Chuyển tiền', sub: x('Mẹ nhớ xem kỹ người nhận nha'), icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: '#fff' }}><I.Send size={44} /></span> }, a.toQr)}>
             <span className="ic" style={{ background: 'var(--brand)', color: '#fff' }}><I.Send size={32} /></span>
-            <span>Chuyển tiền<br /><span className="tile-sub">Quét mã QR để chuyển</span></span></button>
+            <span>Chuyển tiền<br /><span className="tile-sub">{s.locked ? 'Đang tạm khóa' : 'Quét mã QR để chuyển'}</span></span></button>
           <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: x('Tin lạ, link lạ, Mẹ gửi con xem nha'), icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
             <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi con xem nha</span></span></button>
           <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="tile big-tile" style={{ color: 'var(--text)' }}><span className="ic" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}><I.Phone size={32} /></span>
@@ -457,6 +473,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               onChange={(e) => { a.setNote(e.target.value.replace(/\s*\n\s*/g, ' ')); fitNote(e.target) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
           </div>
+          {s.remote && <div className="remote-warn" role="alert"><span className="tag mm">MoMo</span><span>Máy đang bị điều khiển từ xa</span></div>}
           {momo}
           {/* The assistant could not be reached: say so here, so Mẹ can retry before going on. */}
           {s.ai1.st === 'error' && <Ai1Card s={s} d={d} onRetry={a.retryAi1} />}
@@ -482,9 +499,10 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <p style={{ fontSize: 17, fontWeight: 600, overflowWrap: 'anywhere' }}>cho {d.rcpName}</p>
             </div>
           </div>
-          {(d.firstOn || d.overOn) && (
+          {(d.firstOn || d.overOn || s.remote) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
               <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
+              {s.remote && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--red-text)' }}>Máy đang bị điều khiển từ xa</span>}
               {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
               {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
             </div>
@@ -556,6 +574,21 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <button className="btn t" onClick={a.stillSend} disabled={d.stillLocked}>{d.stillLabel}</button>
         {d.stillLocked && !d.tu && <p className="mu" style={{ fontSize: 16 }}>{x('Mở ngay khi Mẹ đã nói chuyện với Lan.')}</p>}
       </div>)
+
+    case 'face':
+      return (<>
+        <BackBar title="Xác thực khuôn mặt" onBack={a.faceDone} />
+        <div className="scr ctr" style={{ paddingTop: 32 }}>
+          <div className={`face-frame ${s.faceSt}`} aria-hidden="true">
+            {s.faceSt === 'ok' ? <I.Check size={64} /> : s.faceSt === 'fail' ? <I.Close size={64} /> : <I.Camera size={56} />}
+          </div>
+          <p className="t1" style={{ fontSize: 28 }} aria-live="polite">{x(s.faceSt === 'scan' ? 'Mẹ nhìn vào camera' : s.faceSt === 'ok' ? 'Đúng là Mẹ' : 'Không thấy khuôn mặt Mẹ')}</p>
+          {s.faceSt === 'fail' && <p className="mu">{s.faceFor === 'unlock' ? 'Chuyển tiền vẫn đang khóa.' : x('Tiền của Mẹ vẫn được giữ lại.')}</p>}
+          <span className="tag nb">Mô phỏng</span>
+          <div className="sp" />
+          {s.faceSt === 'fail' && <button className="btn" onClick={a.faceDone}>Quay lại</button>}
+        </div>
+      </>)
 
     case 'warn':
       // "Mẹ tự quyết" with two or more signs: a strong warning on Mẹ's phone only. Lan is not alerted or asked;

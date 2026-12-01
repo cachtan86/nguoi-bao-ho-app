@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import * as I from './icons'
-import { fmtPhone, reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
+import { fmtPhone, pendingText, reportText, timeOfDay, type Actions, type Blocked, type Derived, type State } from './useDemo'
+
+// Lan's emergency freeze of Mẹ's outgoing transfers (only if Mẹ allowed it at setup).
+function LockControl({ s, a }: { s: State; a: Actions }) {
+  if (!s.lanLock) return null
+  return s.locked
+    ? (<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+        <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--red-text)' }}>Đã tạm khóa chuyển tiền</span>
+        <button className="seg" onClick={a.lanUnlock}>Mở khóa</button></div>)
+    : <button className="btn rr" onClick={a.lanLockOn} style={{ minHeight: 56 }}><I.Lock size={20} />Tạm khóa chuyển tiền</button>
+}
 import { Login } from './Login'
 import { CallAction, CallBtn } from './MePhone'
 import { Face } from './Faces'
@@ -123,6 +133,15 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
       const showHist = !tu || s.lanHist
       return (<><Header />
         <div className="scr">
+          {s.pendingProt && (
+            <div className="card pend-card" role="alert">
+              <p className="t2" style={{ fontSize: 19 }}>Mẹ vừa đổi cài đặt</p>
+              <p className="mu" style={{ fontSize: 17 }}>{pendingText(s)[0].toUpperCase() + pendingText(s).slice(1)}, có hiệu lực sau 24 giờ</p>
+              <CallAction phone={s.mePhone} onSim={a.callMe} onReal={a.afterRealCall} className="btn g" style={{ minHeight: 52, fontSize: 18 }}><I.Phone size={20} />Gọi Mẹ</CallAction>
+              <LockControl s={s} a={a} />
+            </div>
+          )}
+          {!s.pendingProt && s.locked && <LockControl s={s} a={a} />}
           {tu && (
             <div className="card ctr" style={{ padding: showHist ? '18px 18px' : '28px 20px', gap: 10 }}>
               {!showHist && <ChibiHero size={120} />}
@@ -182,6 +201,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           {s.me === 'hold' && (s.lanMsg
             ? <p className="mu" style={{ textAlign: 'center', fontSize: 17, color: 'var(--green)', fontWeight: 700 }} aria-live="polite">Đã hiện và đọc to trên máy Mẹ</p>
             : <button className="btn o" onClick={a.lanNudge} style={{ minHeight: 56 }}>Nhắn chữ lên màn hình Mẹ</button>)}
+          {s.ctx === 'transfer' && !s.paid && <LockControl s={s} a={a} />}
         </div>
       </>)
 

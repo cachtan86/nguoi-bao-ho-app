@@ -79,6 +79,8 @@ export function RoomApp({ code, role }: { code: string; role: Role }) {
     if (role === 'me') {
       if (s.con !== p.con && (s.con === 'alert' || s.con === 'mild')) sendPush(code, 'lan', s.con)
       else if (s.con === 'incoming' && p.con !== 'incoming') sendPush(code, 'lan', 'call')
+      // Mẹ's phone asked to lower protection: Lan hears about it at once.
+      if (s.pendingProt && !p.pendingProt) sendPush(code, 'lan', 'mild')
     } else {
       if (s.me === 'invite' && p.me !== 'invite') sendPush(code, 'me', 'invite', s.honorific)
       if (s.lanMsg && !p.lanMsg) sendPush(code, 'me', 'nudge', s.honorific)

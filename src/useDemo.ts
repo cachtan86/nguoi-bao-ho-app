@@ -13,7 +13,7 @@ export function finalTx(s: { tx: Tx; amountInput: string }): Tx {
 export type MeScreen =
   | 'idle' | 'invite' | 'backup' | 'consent' | 'rules' | 'record' | 'home' | 'qr' | 'transfer' | 'verdict' | 'ai' | 'ack' | 'yellow' | 'hold'
   | 'ask' | 'askLink' | 'scan' | 'askBad' | 'askOk' | 'incoming' | 'callOut' | 'inCall' | 'wait' | 'advice' | 'result'
-  | 'mode' | 'warn' | 'manual' | 'paste'
+  | 'mode' | 'warn' | 'manual' | 'paste' | 'face'
 export type AskInput =
   | { kind: 'anh'; image: Anh & { preview: string } } | { kind: 'anhMau' }
   | { kind: 'link'; text: string } | { kind: 'linkMau' } | { kind: 'noi'; text: string }
@@ -63,6 +63,15 @@ export type State = {
   lanHist: boolean
   // Typing an account number or pasting a message (kept on this phone only).
   manual: ManualDraft; paste: string; pasteErr: string | null
+  // 01/12 tối (a stranger may control Mẹ's phone through a strange link):
+  // after setup, lowering protection waits 24 hours and Lan is told at once (keyed by setting).
+  pendingProt: { patch: Partial<State>; labels: Record<string, string> } | null
+  // Demo switch: the phone shows signs of remote control (screen sharing, an unknown app using accessibility).
+  remote: boolean
+  // Mẹ lets Lan freeze outgoing transfers in an emergency; locked = frozen now.
+  lanLock: boolean; locked: boolean
+  // Simulated face check before "Vẫn chuyển" of 10 million or more, or before unlocking.
+  faceFor: 'send' | 'unlock' | null; faceSt: 'scan' | 'ok' | 'fail'; faceBack: MeScreen
 }
 
 export type LoginRole = 'me' | 'lan'
@@ -91,6 +100,7 @@ const init = (): State => ({
   tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
   backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
   mode: 'cung', lanHist: false, manual: EMPTY_MANUAL, paste: '', pasteErr: null,
+  pendingProt: null, remote: false, lanLock: true, locked: false, faceFor: null, faceSt: 'scan', faceBack: 'home',
   ...(() => {
     const me = savedLogin('me'), lan = savedLogin('lan')
     return { mePhone: me ?? '', lanPhone: lan ?? '', meLogin: me === null ? FRESH_LOGIN : DONE_LOGIN, lanLogin: lan === null ? FRESH_LOGIN : DONE_LOGIN }
@@ -172,6 +182,7 @@ function signsOf(s: State): string[] {
   const sc = s.ctx === 'ask' ? s.askAi.r?.scenarios ?? [] : s.ai1.r?.scenarios ?? (s.tx.momoFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
   const out = sc.map((k) => SIGN_TEXT[k]).filter(Boolean)
   if (s.ctx !== 'ask' && isNewBig(s)) out.push('lần đầu chuyển, số tiền lớn')
+  if (s.ctx !== 'ask' && s.remote) out.push('máy Mẹ có dấu hiệu bị điều khiển từ xa')
   return out
 }
 
@@ -181,6 +192,9 @@ export const cleanManual = (m: ManualDraft): ManualDraft => ({
   note: m.note.slice(0, MAX_NOTE), name: m.name.slice(0, 40),
 })
 export const manualReady = (m: ManualDraft) => !!m.bank && m.acc.length >= 6 && Number(m.amount) > 0
+// "Vẫn chuyển" from 10 million up needs Mẹ's face (simulated): someone controlling the phone from afar cannot pass it.
+export const FACE_MIN = 10_000_000
+export const pendingText = (s: State) => (s.pendingProt ? Object.values(s.pendingProt.labels).join(', ') : '')
 
 // "Mẹ tự quyết" turns off alerts to Lan and the hold-for-Lan rule, and needs no second contact.
 const modePatch = (p: State, mode: State['mode']): Partial<State> => mode === 'tu'
@@ -256,7 +270,7 @@ export function derive(s: State) {
   const newBig = isNewBig(s)
   const cleanTrig = firstOn || overOn || newBig
   const ai1Level = s.ai1.st === 'done' ? s.ai1.r!.level : null
-  const objective = isFlag || cleanTrig || ai1Level === 'Vang' || ai1Level === 'Do'
+  const objective = isFlag || cleanTrig || s.remote || ai1Level === 'Vang' || ai1Level === 'Do'
   const fx = finalTx(s)
   const amtShort = fx.amtShort
   const needAmount = s.tx.amountInQr === false && !Number(s.amountInput)
@@ -286,6 +300,7 @@ export function derive(s: State) {
     })
     if (isSplit) rows.push({ k: 'Khác thường', v: 'MoMo chưa gắn cờ, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
     if (newBig) rows.push({ k: 'Người nhận mới', v: 'Lần đầu chuyển cho người này, số tiền lớn', dot: 'var(--yellow)' })
+    if (s.remote) rows.push({ k: 'Máy Mẹ', v: 'Có dấu hiệu bị điều khiển từ xa', dot: 'var(--red)' })
     if (said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
     if (s.contra && s.tx.note) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
     if (!s.t[1] && isFlag && s.tx.note) rows.push({ k: 'Dấu hiệu', v: `Lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
@@ -313,6 +328,7 @@ export function derive(s: State) {
       : askLink ? 'Gọi hỏi thăm Mẹ, nhắc Mẹ chưa bấm link trong tin.'
       : ctx === 'ask' ? 'Gọi hỏi thăm Mẹ về tin nhắn này.'
       : s.after ? 'Gọi Mẹ ngay, xem Mẹ có cần báo MoMo không.'
+      : s.remote && s.level === 'strong' ? 'Gọi Mẹ ngay. Máy Mẹ có thể đang bị người lạ điều khiển, hãy tạm khóa chuyển tiền.'
       : s.level === 'strong' ? 'Gọi Mẹ ngay, nhắc Mẹ dừng chuyển tiền.'
       : s.paid ? 'Gọi hỏi thăm Mẹ vừa chuyển cho ai.' : 'Gọi hỏi thăm Mẹ định chuyển cho ai.',
     say: ai3 ? ai3.nen_noi : null as string | null,
@@ -357,7 +373,8 @@ export function derive(s: State) {
   if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài MoMo, hoặc tự hủy chuyển.'
   // Two or more signs together (MoMo's flag counts as one) hold the money straight away, no questions.
   const signalCount = new Set(s.ai1.r?.scenarios ?? []).size + (isFlag ? 1 : 0) + (newBig ? 1 : 0)
-  const holdNow = ai1Level === 'Do' || signalCount >= 2
+  // Signs of remote control alone are enough to hold: the person tapping may not be Mẹ.
+  const holdNow = ai1Level === 'Do' || signalCount >= 2 || s.remote
 
   const M = s.me, C = s.con
   let aiMe = 'Bước này không dùng AI'
@@ -393,6 +410,8 @@ export function derive(s: State) {
   else if (M === 'manual') hint = 'Nhập số tài khoản như khi bị đọc qua điện thoại'
   else if (M === 'paste') hint = 'Dán tin nhắn có số tài khoản, hoặc dùng tin mẫu'
   else if (M === 'warn') hint = '“Vẫn chuyển” mở sau 30 giây dừng lại'
+  else if (M === 'face') hint = s.remote ? 'Máy bị điều khiển từ xa: không qua được khuôn mặt' : 'Mô phỏng xác thực khuôn mặt'
+  else if (s.locked && M === 'home') hint = 'Lan đã tạm khóa: Mẹ mở lại bằng khuôn mặt'
   else if (M === 'transfer') hint = s.tx.source === 'manual' || s.tx.source === 'paste' ? 'Mẹ xem lại rồi bấm “Tiếp tục”' : s.tx.amountInQr === false ? 'Nhập số tiền rồi bấm “Chuyển”' : 'Số tiền có sẵn trong mã QR'
   else if (M === 'verdict') hint = 'Người Bảo Hộ báo kết quả, Mẹ chọn bước tiếp'
   else if (M === 'ai') hint = 'Bấm Có/Không hoặc nói câu trả lời'
@@ -411,7 +430,7 @@ export function derive(s: State) {
     : 'Hỏi Lan một câu cho chắc nhé.'
 
   const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
-  const stillLocked = s.cd > 0 && !s.talked
+  const stillLocked = s.locked || (s.cd > 0 && !s.talked)
   // Text shown on Mẹ's phone goes through x(), so the form of address picked in the panel is used everywhere.
   const x = (t: string) => addrText(t, s.honorific)
 
@@ -427,7 +446,11 @@ export function derive(s: State) {
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,
-    stillLabel: stillLocked ? `Vẫn chuyển sau ${mmss(s.cd)}` : 'Vẫn chuyển',
+    stillLabel: s.locked ? 'Lan đã tạm khóa' : stillLocked ? `Vẫn chuyển sau ${mmss(s.cd)}` : 'Vẫn chuyển',
+    // Rules screen: what the limit box shows while a raise is waiting its 24 hours.
+    limitShown: (s.pendingProt?.patch.limit as number | undefined) ?? s.limit,
+    pendingText: pendingText(s),
+    shownMode: (s.pendingProt?.patch.mode as State['mode'] | undefined) ?? s.mode,
     askNotifyText: x(s.mode === 'tu' ? 'Mẹ tự quyết, Lan chưa được báo' : s.t[0] ? 'Đã báo Lan' : 'Mẹ đã tắt báo Lan'),
   }
 }
@@ -546,14 +569,56 @@ export function useDemo() {
   const strongTransfer = (extra: Partial<State>, answers: string[] | null) => {
     const p = sRef.current
     // "Mẹ tự quyết": a strong warning on Mẹ's phone only; nothing is held for Lan and Lan is not called.
-    if (p.mode === 'tu') {
+    if (p.mode === 'tu' && !p.remote) {
       upd({ me: 'warn', ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
       startCool()
       return
     }
-    upd({ ...(p.hold ? { me: 'hold', noAns: p.noAnsPlan && p.t[0] } : { me: 'yellow', cd: 0 }), ...extra, ...alertLan({ ...p, ...extra }, 'strong', { ctx: 'transfer' }) })
-    if (p.hold) startCd(true)
-    if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], answers)
+    // Signs of remote control: the person tapping may not be Mẹ, so hold and tell Lan even in "Mẹ tự quyết"
+    // (Mẹ agreed to this at setup).
+    const q: State = p.remote ? { ...p, t: [true, p.t[1], p.t[2]], hold: true } : p
+    upd({ ...(q.hold ? { me: 'hold', noAns: q.noAnsPlan && q.t[0] } : { me: 'yellow', cd: 0 }), ...extra, ...alertLan({ ...q, ...extra }, 'strong', { ctx: 'transfer' }) })
+    if (q.hold) startCd(true)
+    if (q.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], answers)
+  }
+
+  // After setup (Lan is no longer waiting for Mẹ's answer), lowering protection waits 24 hours and shows on Lan's
+  // phone at once; during setup every choice applies straight away.
+  const lowerProt = (key: string, patch: Partial<State>, label: string) => upd((p) => (p.con === 'waiting' ? patch : {
+    pendingProt: { patch: { ...p.pendingProt?.patch, ...patch }, labels: { ...p.pendingProt?.labels, [key]: label } },
+  }))
+  const dropKey = (p: State, key: string): State['pendingProt'] => {
+    if (!p.pendingProt?.labels[key]) return p.pendingProt
+    const labels = { ...p.pendingProt.labels }; delete labels[key]
+    const patch = { ...p.pendingProt.patch }
+    for (const k of key === 'mode' ? ['mode', 't', 'hold', 'backup'] : [key]) delete (patch as Record<string, unknown>)[k]
+    return Object.keys(labels).length ? { patch, labels } : null
+  }
+  const setLimit = (v: number) => {
+    const p = sRef.current
+    if (v === 0 || v > p.limit) lowerProt('limit', { limit: v }, v === 0 ? 'bỏ hạn mức' : `nâng hạn mức lên ${shortVnd(Math.round(v * 1_000_000))}`)
+    else upd({ limit: v, pendingProt: dropKey(p, 'limit') })
+  }
+  const faceRun = useRef(0)
+  const startFace = (purpose: 'send' | 'unlock') => {
+    const id = ++faceRun.current
+    upd((p) => ({ me: 'face', faceFor: purpose, faceSt: 'scan', faceBack: p.me === 'face' ? p.faceBack : p.me }))
+    window.setTimeout(() => {
+      if (id !== faceRun.current || sRef.current.me !== 'face') return
+      // Someone controlling the phone from afar is not in front of its camera.
+      const ok = !sRef.current.remote
+      upd({ faceSt: ok ? 'ok' : 'fail' })
+      if (!ok) return
+      window.setTimeout(() => {
+        if (id !== faceRun.current || sRef.current.me !== 'face') return
+        if (purpose === 'send') doStillSend(); else upd({ locked: false, me: 'home', faceFor: null })
+      }, 700)
+    }, 1600)
+  }
+  const doStillSend = () => {
+    const p = sRef.current
+    upd({ me: 'result', res: 'sentWarn', paid: true, after: true, faceFor: null, ...alertLan(p, 'strong', { ctx: 'transfer', after: true }) })
+    if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], p.ai2.r?.cau_tra_loi ?? null)
   }
 
   const loginOf = (r: LoginRole) => (r === 'me' ? sRef.current.meLogin : sRef.current.lanLogin)
@@ -634,7 +699,7 @@ export function useDemo() {
 
   // Step 1 (transfer screen): with any sign, show Người Bảo Hộ's finding on its own screen first (step 2).
   const send = () => {
-    if (sRef.current.ai1.st === 'loading' || derive(sRef.current).needAmount) return
+    if (sRef.current.locked || sRef.current.ai1.st === 'loading' || derive(sRef.current).needAmount) return
     // Lock in a typed amount so every later screen and the AI summary use it.
     upd({ tx: finalTx(sRef.current) })
     const d = derive(sRef.current)
@@ -695,7 +760,7 @@ export function useDemo() {
     const k = sRef.current
     put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, meLogin: DONE_LOGIN, lanLogin: DONE_LOGIN, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1,
       // The one-tap demos run "Lan cùng quyết" unless the demo itself is the "Mẹ tự quyết" one.
-      mode: demo.mode ?? 'cung', ...(demo.mode === 'tu' ? { t: [false, true, false] as State['t'], hold: false } : {}) })
+      mode: demo.mode ?? 'cung', remote: !!demo.remote, ...(demo.mode === 'tu' ? { t: [false, true, false] as State['t'], hold: false } : {}) })
     const start = run.current
     // Pauses kept short (30/11 feedback: the alert took ~15 s); the AI calls themselves run as fast as they can.
     await sleep(300)
@@ -750,7 +815,7 @@ export function useDemo() {
   const restore = () => upd((p) => ({ me: p.mb, con: p.cb }))
 
   const actions = {
-    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
+    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, remote: sRef.current.remote, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
     setScenario: (id: 'flag' | 'clean') => {
       const tx = id === 'flag' ? TX_FLAG : TX_CLEAN
       const p = sRef.current
@@ -795,7 +860,25 @@ export function useDemo() {
     agree: () => upd({ me: 'mode' }),
     // 01/12: Mẹ picks how Lan helps; "Lan cùng quyết" goes on to the second contact, "Mẹ tự quyết" straight to permissions.
     pickMode: (mode: State['mode']) => upd((p) => ({ ...modePatch(p, mode), me: mode === 'tu' ? 'consent' : 'backup' })),
-    setMode: (mode: State['mode']) => upd((p) => modePatch(p, mode)),
+    setMode: (mode: State['mode']) => {
+      const p = sRef.current
+      if (mode === 'tu' && p.mode === 'cung') lowerProt('mode', modePatch(p, 'tu'), 'chuyển sang Mẹ tự quyết')
+      else upd({ ...modePatch(p, mode), pendingProt: dropKey(p, 'mode') })
+    },
+    cancelPending: () => upd({ pendingProt: null }),
+    // Demo only: pretend 24 hours have passed.
+    applyPending: () => upd((p) => (p.pendingProt ? { ...p.pendingProt.patch, pendingProt: null } : {})),
+    flipRemote: () => upd((p) => ({ remote: !p.remote })),
+    flipLanLock: () => {
+      const p = sRef.current
+      if (p.lanLock) lowerProt('lanLock', { lanLock: false }, 'không cho Lan tạm khóa ví')
+      else upd({ lanLock: true, pendingProt: dropKey(p, 'lanLock') })
+    },
+    // Lan freezes (or unfreezes) outgoing transfers; Mẹ unfreezes with her face.
+    lanLockOn: () => upd((p) => (p.lanLock ? { locked: true } : {})),
+    lanUnlock: () => upd({ locked: false }),
+    unlock: () => startFace('unlock'),
+    faceDone: () => upd((p) => ({ me: p.faceBack, faceFor: null })),
     flipLanHist: () => upd((p) => ({ lanHist: !p.lanHist })),
     toRulesHome: () => upd({ me: 'rules' }),
     toManual: () => upd({ me: 'manual', manual: EMPTY_MANUAL }),
@@ -816,11 +899,19 @@ export function useDemo() {
     flipPerm: (i: number) => upd((p) => { const t = [...p.t] as State['t']; t[i] = !t[i]; return { t } }),
     setSay: (i: number) => upd({ say: i }),
     toRules: () => upd({ me: 'rules', say: -1 }),
-    pickLimit: (limit: number) => upd({ limit }),
+    pickLimit: (limit: number) => setLimit(limit),
     // Typed limit in đồng (stored in triệu like the suggestions); empty means no limit.
-    setLimitVnd: (digits: string) => upd({ limit: Number(digits.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11) || 0) / 1_000_000 }),
-    flipFirst: () => upd((p) => ({ first: !p.first })),
-    flipHold: () => upd((p) => ({ hold: !p.hold })),
+    setLimitVnd: (digits: string) => setLimit(Number(digits.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11) || 0) / 1_000_000),
+    flipFirst: () => {
+      const p = sRef.current
+      if (p.first) lowerProt('first', { first: false }, p.mode === 'tu' ? 'tắt nhắc khi chuyển lần đầu' : 'tắt báo Lan lần đầu')
+      else upd({ first: true, pendingProt: dropKey(p, 'first') })
+    },
+    flipHold: () => {
+      const p = sRef.current
+      if (p.hold) lowerProt('hold', { hold: false }, 'tắt giữ lại chờ Lan')
+      else upd({ hold: true, pendingProt: dropKey(p, 'hold') })
+    },
     toRecord: () => upd({ me: 'record' }),
     finish: () => upd({ me: 'home', con: 'home' }),
     meHome: () => upd({ me: 'home' }),
@@ -859,10 +950,12 @@ export function useDemo() {
         ...(p.con === 'alert' || p.con === 'mild' ? { con: 'done' as ConScreen, verdict: 'self' as const } : {}),
       }))
     },
+    // "Vẫn chuyển": from 10 million up, Mẹ's face first (simulated). A frozen wallet sends nothing.
     stillSend: () => {
       const p = sRef.current
-      upd({ me: 'result', res: 'sentWarn', paid: true, after: true, ...alertLan(p, 'strong', { ctx: 'transfer', after: true }) })
-      if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], p.ai2.r?.cau_tra_loi ?? null)
+      if (derive(p).stillLocked) return
+      if ((finalTx(p).gd.so_tien ?? 0) >= FACE_MIN) { startFace('send'); return }
+      doStillSend()
     },
     ask: (input: AskInput) => { void askAssistant(input) },
     askError: (err: string) => upd({ askAi: { st: 'error', err } }),

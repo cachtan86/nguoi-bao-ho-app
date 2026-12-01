@@ -28,6 +28,9 @@ export function Controls({ s, d, a, reset, showReset = true }: { s: State; d: De
       <div className="grp" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
         <button className={`seg dash${s.noAnsPlan ? ' on' : ''}`} aria-pressed={s.noAnsPlan} onClick={a.noAnswer} disabled={d.noAnsBusy}>
           {s.noAnsPlan ? '✓ ' : ''}Mô phỏng: Lan không nghe máy</button>
+        <button className={`seg dash${s.remote ? ' on' : ''}`} aria-pressed={s.remote} onClick={a.flipRemote} disabled={!!s.demo}>
+          {s.remote ? '✓ ' : ''}Mô phỏng: máy Mẹ bị điều khiển từ xa</button>
+        {s.pendingProt && <button className="seg" onClick={a.applyPending}>Bỏ qua 24 giờ</button>}
         <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>Bật trước cũng được. Có tác dụng khi máy Mẹ đang giữ tiền lại.</span>
       </div>
     </div>

@@ -157,9 +157,10 @@ export const TX_CLEAN: Tx = {
 
 // The three one-tap demos from G2-05 (G2-05_MockScenarios_3Buttons_Son.json). Inputs only; every result comes from the AI.
 export type Demo = {
-  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien'; label: string; tx: Tx; answers: string[]
+  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien' | 'chiem_may'; label: string; tx: Tx; answers: string[]
   // 01/12: run with "Mẹ tự quyết" (no alert to Lan), or type an account number the way a caller dictates it.
-  mode?: 'tu'; manual?: ManualDraft
+  // remote: the phone shows signs of being controlled from afar (a strange link installed a remote-control app).
+  mode?: 'tu'; manual?: ManualDraft; remote?: boolean
 }
 
 // The caller reads out an account number and an amount; the note is "clean" so only the new rule and Mẹ's answer catch it.
@@ -202,6 +203,12 @@ export const DEMOS: Demo[] = [
   {
     id: 'goi_dien', label: 'Bị gọi điện, tự nhập STK', tx: txFromManual(DICTATED), manual: DICTATED,
     answers: ['Không', 'Không', 'Có, họ đang gọi điện đọc số cho tôi nhập', 'Không'],
+  },
+  // 01/12 tối: a strange link installed a remote-control app. Even though Mẹ chose to decide alone, the money is
+  // held and Lan is told, because the person tapping may not be Mẹ.
+  {
+    id: 'chiem_may', label: 'Bị chiếm máy qua link lạ', tx: TX_FLAG, mode: 'tu', remote: true,
+    answers: ['Không', 'Không', 'Không', 'Không'],
   },
 ]
 
