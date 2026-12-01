@@ -35,7 +35,8 @@ Deno.test('kind goes only to the right phone', () => {
   assertEquals(kind('nudge', 'me'), 'nudge')
   assertEquals(kind('call', 'me'), 'call')
   assertThrows(() => kind('alert', 'me'), HttpError)
-  assertThrows(() => kind('invite', 'lan'), HttpError)
+  assertEquals(kind('invite', 'lan'), 'invite')
+  assertThrows(() => kind('nudge', 'lan'), HttpError)
   assertThrows(() => kind('free text', 'lan'), HttpError)
 })
 
@@ -46,6 +47,8 @@ Deno.test('fixed texts; Mẹ\'s phone uses the chosen form of address', () => {
   assertEquals(a.urgent, true)
   assertEquals(message('nudge', 'me', '12345', 'bác').body, 'Bác cúp máy người lạ đi, Lan đang gọi.')
   assertEquals(message('invite', 'me', '12345', '<script>').title, 'Lan muốn bảo vệ Mẹ')
+  assertEquals(message('invite', 'lan', '12345', 'bố').title, 'Bố mời bạn làm người bảo hộ')
+  assertEquals(message('invite', 'lan', '12345', 'bố').url, '/?phong=12345&vai=lan')
   assertEquals(message('mild', 'lan', '12345', null).urgent, false)
 })
 

@@ -38,8 +38,9 @@ export function sub(v: unknown): Sub {
   return { endpoint: s.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } }
 }
 
-// Which phone each kind may go to: alerts go to Lan, Lan's message and the invite go to Mẹ, calls either way.
-const TO: Record<Kind, Role[]> = { alert: ['lan'], mild: ['lan'], nudge: ['me'], invite: ['me'], call: ['me', 'lan'] }
+// Which phone each kind may go to: alerts go to Lan, Lan's message goes to Mẹ, invites and calls either way
+// (01/12 tối: invites go both ways, Mẹ can invite her child).
+const TO: Record<Kind, Role[]> = { alert: ['lan'], mild: ['lan'], nudge: ['me'], invite: ['me', 'lan'], call: ['me', 'lan'] }
 
 export function kind(v: unknown, to: Role): Kind {
   if (typeof v !== 'string' || !(v in TO)) throw new HttpError(400, 'Loại thông báo không hợp lệ')
@@ -57,7 +58,9 @@ export function message(k: Kind, to: Role, roomCode: string, xungHo: unknown) {
     alert: { title: 'Mẹ cần bạn ngay', body: 'Người Bảo Hộ thấy dấu hiệu lừa đảo. Bấm để xem và gọi Mẹ.' },
     mild: { title: 'Cần để ý: có điều lạ ở Mẹ', body: 'Mẹ đang chuyển tiền khác thường. Bấm để xem.' },
     nudge: { title: 'Lời nhắn từ Lan', body: `${H} cúp máy người lạ đi, Lan đang gọi.` },
-    invite: { title: `Lan muốn bảo vệ ${H}`, body: 'Bấm để xem lời mời Người Bảo Hộ.' },
+    invite: to === 'me'
+      ? { title: `Lan muốn bảo vệ ${H}`, body: 'Bấm để xem lời mời Người Bảo Hộ.' }
+      : { title: `${H} mời bạn làm người bảo hộ`, body: 'Bấm để xem lời mời Người Bảo Hộ.' },
     call: to === 'me' ? { title: `Lan đang gọi ${H}`, body: 'Bấm để nghe.' } : { title: 'Mẹ đang gọi bạn', body: 'Bấm để nghe.' },
   }
   return {
