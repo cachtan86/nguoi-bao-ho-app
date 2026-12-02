@@ -1,6 +1,6 @@
 # Người Bảo Hộ · tính năng chống lừa đảo trong MoMo (concept)
 
-Bài dự thi **Imagine the Future Workspace** (27/11 – 02/12/2026). Đội: Huy, Sơn, Quốc.
+Bài dự thi **Imagine the Future Workspace** (27/11 – 02/12/2026). Đội: Sơn, Huy.
 
 Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi bố mẹ sắp chuyển tiền theo kịch bản lừa đảo (giả danh công an, hứa lãi cao, dụ cài app…), app giữ tiền lại, phát lời dặn do chính bố mẹ ghi âm, Trợ lý AI hỏi lại 1 câu bằng giọng nói, và báo cho con kèm tóm tắt. Bố mẹ vẫn là người bấm quyết định.
 

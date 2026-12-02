@@ -1,6 +1,6 @@
 # Người Bảo Hộ — ghi chú cho Claude Code
 
-Concept tính năng chống lừa đảo trong MoMo, bài dự thi Imagine the Future Workspace. Đội: Huy, Sơn, Quốc. Hạn vòng loại 03/12/2026, nên dừng sửa code sớm để còn thời gian đóng gói và quay video.
+Concept tính năng chống lừa đảo trong MoMo, bài dự thi Imagine the Future Workspace. Đội: Sơn, Huy (BTC không cho thêm thành viên). Hạn vòng loại 03/12/2026, nên dừng sửa code sớm để còn thời gian đóng gói và quay video.
 Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. Đọc file đó trước, đừng đoán lại.
 
 ## Lệnh
