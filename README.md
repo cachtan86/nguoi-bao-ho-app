@@ -191,4 +191,22 @@ npx vercel deploy --prod --build-env VITE_SUPABASE_URL=https://<mã project>.sup
 - Khóa Gemini và khóa VAPID riêng chỉ nằm ở Supabase Secrets, không có trong mã nguồn web, không có trong file nén này.
 - Thông báo đẩy (bản demo): mã phòng (12 chữ và số ngẫu nhiên từ 30/11) là thứ duy nhất nối 2 máy. Ai biết mã phòng có thể đăng ký nhận hoặc gửi các **mẫu câu cố định** cho phòng đó; thông báo không chứa tên, số tiền hay số tài khoản. Bản thật gắn với tài khoản MoMo đã đăng nhập.
 - `.env`, `.env.local`, `supabase/functions/.env` nằm trong `.gitignore` và `.vercelignore`; chỉ có các file `.env.example` (không chứa giá trị thật).
-- Con không xem được số dư hay lịch sử của bố mẹ; chỉ nhận tin khi có dấu hiệu lừa. Ảnh chỉ gửi cho AI khi bố mẹ chọn. Dữ liệu gửi Gemini gói miễn phí có thể được Google dùng để cải thiện dịch vụ, app có ghi chú điều này.
+- Con không xem được số dư hay lịch sử của bố mẹ; chỉ nhận tin khi có dấu hiệu lừa. Ảnh chỉ gửi cho AI khi bố mẹ chọn. Chi tiết về dữ liệu cá nhân ở mục dưới.
+
+## Dữ liệu cá nhân
+
+Bản dự thi là bản demo, chạy trên **dữ liệu mẫu**: tên người nhận, số tài khoản, số tiền, tin nhắn lừa và ảnh mẫu (`public/samples`) đều do nhóm tự soạn hoặc tạo bằng AI, không lấy của ai. Ngoài dữ liệu mẫu, app chỉ xử lý 3 loại dữ liệu do chính người dùng nhập vào:
+
+| Dữ liệu | Lấy từ đâu | Đi đâu, dùng để làm gì | Lưu ở đâu, bao lâu | Người dùng đồng ý thế nào |
+|---|---|---|---|---|
+| **Số điện thoại** (từ 01/12) | Người dùng tự nhập ở màn đăng nhập. Có nút "Bỏ qua, dùng thử không cần số" | Chỉ để 2 máy gọi được cho nhau: số đã đăng nhập được gửi qua phòng (Supabase Realtime, kênh phát tin, không ghi vào cơ sở dữ liệu) sang máy kia và hiện ở lời mời ("Lời mời từ số …") | Trên máy người dùng (`localStorage`) tới khi đăng xuất hoặc xóa dữ liệu trình duyệt. Máy chủ không lưu | Màn đăng nhập ghi mục đích ("Số này để Lan gọi cho Mẹ khi có dấu hiệu lừa"). Người được mời thấy số người mời và bấm "Đồng ý" hoặc "Để sau". Mã OTP là mô phỏng, không gửi SMS, không gửi đi máy khác |
+| **Ảnh chụp, link, tin nhắn** bố mẹ tự gửi cho Trợ lý | Bố mẹ tự chọn ảnh hoặc dán chữ ở màn Hỏi Trợ lý | Gửi tới hàm `ai` (Supabase Edge Function) rồi tới Google Gemini API để đọc dấu hiệu lừa. Con chỉ nhận mức "Cần để ý", không nhận ảnh | Hàm `ai` không lưu nội dung; log chỉ ghi lỗi kết nối Gemini. Google xử lý theo điều khoản Gemini API | Chỉ gửi khi bố mẹ bấm gửi. Màn này nhắc "đừng gửi mật khẩu, mã OTP" |
+| **Thông tin giao dịch** đang chuyển (tên người nhận, số tài khoản, số tiền, nội dung) | Màn chuyển tiền (bản demo: dữ liệu mẫu hoặc người thử tự nhập) | Gửi tới hàm `ai` và Gemini để nhận diện kịch bản lừa; khi giữ tiền thì báo con tên, số tiền, số tài khoản người nhận để con gọi và trình báo | Không lưu ở máy chủ. Lịch sử cảnh báo nằm trên máy bố mẹ; máy con chỉ thấy khi bố mẹ cho phép | Khi đồng ý lời mời, bố mẹ chọn "Lan cùng quyết" (con được báo) hoặc "Mẹ tự quyết" (con không được báo); từng quyền bật tắt ở màn "Mẹ cho phép" |
+
+Giọng bố mẹ ghi để dặn chính mình chỉ phát lại trên máy đó, không gửi lên máy chủ. Thông báo đẩy chỉ chứa mẫu câu cố định, không có tên, số tiền hay số tài khoản (xem mục Edge Function `push`).
+
+**Lưu ý về Gemini gói miễn phí.** App gọi Gemini API bằng gói miễn phí. Theo điều khoản của Google cho gói này, nội dung gửi lên (ảnh, chữ) có thể được Google dùng để cải thiện sản phẩm và có thể được người của Google xem. Vì vậy: chỉ thử app bằng dữ liệu mẫu hoặc dữ liệu không nhạy cảm; không gửi ảnh có số tài khoản, mật khẩu, mã OTP thật. Màn Hỏi Trợ lý trong bản demo hiện chỉ nhắc không gửi mật khẩu và mã OTP, **chưa ghi** việc Google có thể dùng dữ liệu; điều này được nêu ở README này.
+
+**Cơ sở pháp lý.** App xử lý dữ liệu cá nhân dựa trên **sự đồng ý của chính người dùng** (chủ thể dữ liệu), theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15: người dùng tự nhập, biết mục đích trước khi nhập, có thể bỏ qua (dùng thử không cần số) và có thể rút lại (đăng xuất, xóa dữ liệu trình duyệt, đổi quyền ở màn "Mẹ cho phép"). Mỗi loại dữ liệu chỉ dùng đúng mục đích ở bảng trên, không bán, không dùng cho quảng cáo, không chia sẻ cho bên nào ngoài Supabase (chuyển tin giữa 2 máy, chạy hàm AI), Google Gemini (đọc dấu hiệu lừa) và dịch vụ đẩy của trình duyệt (Google, Apple, Mozilla, Microsoft).
+
+**Khi làm thành tính năng thật trong MoMo**, phần dữ liệu cần làm lại: màn đồng ý riêng ghi rõ từng loại dữ liệu và bên nhận; dùng Gemini qua gói trả phí hoặc Vertex AI (Google không dùng dữ liệu để huấn luyện); số điện thoại lấy từ tài khoản MoMo đã xác thực thay cho mã phòng; có trang để người dùng xem, xóa dữ liệu và rút lại đồng ý.

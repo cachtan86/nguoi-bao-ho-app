@@ -1,0 +1,32 @@
+# Giữ project Supabase không bị tạm dừng.
+# Supabase gói miễn phí tự tạm dừng project nếu 7 ngày không có truy cập; giám khảo thử app đến hết 11/12/2026.
+# Mỗi ngày gọi hàm `push` một lần với một mã phòng không ai dùng: hàm đọc bảng push_subs (có truy cập cơ sở dữ liệu),
+# thấy 0 máy nên không gửi thông báo nào. Không cần khóa, không sửa gì trong sản phẩm.
+name: Giữ Supabase chạy
+
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 08:17 giờ Việt Nam, mỗi ngày
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gọi hàm push (không gửi thông báo)
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -s --max-time 30 -X POST https://empjxvvuwgyqyepizjka.supabase.co/functions/v1/push \
+              -H 'Content-Type: application/json' \
+              -d '{"task":"send","room":"giusong","to":"me","kind":"call"}') || true
+            echo "Lần $i: $body"
+            case "$body" in *'"devices":0'*) exit 0 ;; esac
+            sleep 20
+          done
+          echo "::error::Supabase không trả lời đúng. Mở https://supabase.com/dashboard kiểm tra project có bị tạm dừng không."
+          exit 1
+      - name: Mở trang app
+        run: curl -s -o /dev/null -w "Vercel HTTP %{http_code}\n" --max-time 30 https://nguoi-bao-ho.vercel.app/

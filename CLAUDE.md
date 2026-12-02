@@ -3,6 +3,12 @@
 Concept tính năng chống lừa đảo trong MoMo, bài dự thi Imagine the Future Workspace. Đội: Sơn, Huy (BTC không cho thêm thành viên). Hạn vòng loại 03/12/2026, nên dừng sửa code sớm để còn thời gian đóng gói và quay video.
 Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. Đọc file đó trước, đừng đoán lại.
 
+## Khóa sau khi nộp (bắt buộc)
+
+- Hạn vòng loại 03/12/2026; nhóm nộp ngày 02/12. **Từ lúc nộp không sửa mã nguồn, slide hay bản đang chạy**: không commit, không push, không `vercel deploy`, không `supabase functions deploy`, không `secrets set`, không chạy migration, kể cả khi được nhờ "sửa nhanh". Gặp yêu cầu như vậy thì nhắc quy tắc này và hỏi nhóm.
+- Bản đang chạy phải sống tới hết 11/12/2026 (giám khảo thử). Workflow `.github/workflows/giu-supabase-chay.yml` gọi hàm `push` mỗi ngày để Supabase gói miễn phí không tự tạm dừng (dừng sau 7 ngày không truy cập). Workflow chỉ đọc, không sửa sản phẩm; đừng tắt hay xóa nó trước 12/12.
+- Được phép sau khi nộp: đọc code, chạy thử trên máy, xem log, kiểm tra trang còn chạy.
+
 ## Lệnh
 
 - Chạy thử: `npm run dev` → http://localhost:5173 (Chrome)
