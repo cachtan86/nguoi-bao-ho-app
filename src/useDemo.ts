@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { aiConfigured, hoiLai, nhanDien, tomTat, type Anh, type GiaoDich, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
+import { aiConfigured, hoiLai, hocThoiQuen, nhanDien, tomTat, type Anh, type GiaoDich, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
+import { PAST_30, clockOf, clockText, habitSummary, knownAcc, learnHabits, type Clock, type Habit } from './habits'
+import { layersOf, type LayerResult } from './layers'
 import { ai_2_hoi_thoai_muc_vang as AI2 } from '../supabase/functions/_shared/prompts.json'
 import { ASK_SAMPLES, EMPTY_MANUAL, MAX_NOTE, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, parseTransferText, shortVnd, txFromManual, withNote, type Demo, type ManualDraft, type Tx } from './scenarios'
 
@@ -75,7 +77,15 @@ export type State = {
   faceFor: 'send' | 'unlock' | null; faceSt: 'scan' | 'ok' | 'fail'; faceBack: MeScreen
   // 01/12 tối: invites go both ways. Who sent the pending invite; who guards (Lan or Tuấn); who is guarded on Lan's list.
   inviteBy: 'me' | 'lan' | null; guardian: string; ward: WardId
+  // 13/12: Mẹ's money habits learned from her last 30 days (AI labels the purposes; code works out the hours).
+  habit: HabitState
+  // Time on Mẹ's phone: null = the real clock; demos and the demo panel pick a fixed time.
+  clock: Clock | null
+  // Transfers sent today outside Mẹ's habits (layer Y after 3).
+  offToday: number
 }
+export type HabitState = { by: 'ai' | 'rules'; list: Habit[]; summary: string; loading: boolean }
+const RULE_HABITS: HabitState = { by: 'rules', list: learnHabits(PAST_30), summary: habitSummary(learnHabits(PAST_30)), loading: false }
 
 export type LoginRole = 'me' | 'lan'
 export type Login = { step: 'phone' | 'otp' | 'done'; draft: string; code: string; otp: string; err: string | null }
@@ -104,7 +114,7 @@ const init = (): State => ({
   backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
   mode: 'cung', lanHist: false, manual: EMPTY_MANUAL, paste: '', pasteErr: null,
   pendingProt: null, remote: false, lanLock: true, locked: false, faceFor: null, faceSt: 'scan', faceBack: 'home',
-  inviteBy: null, guardian: 'Lan', ward: 'hoa',
+  inviteBy: null, guardian: 'Lan', ward: 'hoa', habit: RULE_HABITS, clock: null, offToday: 0,
   ...(() => {
     const me = savedLogin('me'), lan = savedLogin('lan')
     return { mePhone: me ?? '', lanPhone: lan ?? '', meLogin: me === null ? FRESH_LOGIN : DONE_LOGIN, lanLogin: lan === null ? FRESH_LOGIN : DONE_LOGIN }
@@ -184,20 +194,23 @@ const SIGN_TEXT: Record<string, string> = {
   doa_phap_ly: 'tự xưng công an, dọa nạt', hua_loi_nhuan: 'hứa lãi cao', ep_khan_cap: 'giục chuyển gấp',
   giu_bi_mat: 'dặn giữ bí mật', du_cai_file: 'dụ cài ứng dụng lạ', link_gia: 'gửi link thanh toán lạ', gia_nguoi_than: 'giả làm người thân',
 }
-// 01/12 (team decision): a first-time recipient with a large amount (5 million or more, or over Mẹ's daily limit)
-// counts as one sign, so a "clean" note dictated by a caller still gets the one key question.
-export const BIG_AMOUNT = 5_000_000
-export function isNewBig(s: State): boolean {
-  if (!s.first || s.tx.known) return false
-  const n = finalTx(s).gd.so_tien ?? 0
-  return n > 0 && (n >= BIG_AMOUNT || (s.limit > 0 && n > s.limit * 1_000_000))
+// 13/12: the seven warning layers (layers.ts) for the transfer on screen. Null outside a transfer.
+export function layersFor(s: State): LayerResult | null {
+  if (s.ctx === 'ask') return null
+  const fx = finalTx(s)
+  return layersOf({
+    scenarios: s.ai1.r?.scenarios ?? [], momoFlag: s.tx.momoFlag, known: !!s.tx.known || knownAcc(s.tx.acc), firstOn: s.first,
+    amount: fx.gd.so_tien ?? 0, limit: s.limit, remote: s.remote, acc: s.tx.acc, note: s.tx.note,
+    at: s.clock ?? clockOf(), offToday: s.offToday, habits: s.habit.list, aiPurpose: s.ai1.r?.muc_dich,
+  })
 }
 
 function signsOf(s: State): string[] {
-  const sc = s.ctx === 'ask' ? s.askAi.r?.scenarios ?? [] : s.ai1.r?.scenarios ?? (s.tx.momoFlag && s.tx.id === 'flag' ? ['doa_phap_ly'] : [])
-  const out = sc.map((k) => SIGN_TEXT[k]).filter(Boolean)
-  if (s.ctx !== 'ask' && isNewBig(s)) out.push('lần đầu chuyển, số tiền lớn')
-  if (s.ctx !== 'ask' && s.remote) out.push('máy Mẹ có dấu hiệu bị điều khiển từ xa')
+  if (s.ctx === 'ask') return (s.askAi.r?.scenarios ?? []).map((k) => SIGN_TEXT[k]).filter(Boolean)
+  const L = layersFor(s)
+  const out = (L?.lit ?? []).map((l) => (l.id === 'D' ? 'máy Mẹ có dấu hiệu bị điều khiển từ xa' : (/^Mẹ\s/u.test(l.detail) ? l.detail : l.detail.charAt(0).toLowerCase() + l.detail.slice(1))))
+  // Before AI-1 answers, the sample "police" QR still names its scenario.
+  if (!s.ai1.r && s.tx.momoFlag && s.tx.id === 'flag') out.unshift(SIGN_TEXT.doa_phap_ly)
   return out
 }
 
@@ -268,10 +281,18 @@ export function outcomeText(s: State): string {
   const lan = s.verdict === 'scam' ? 'Lan báo lừa đảo, ' : s.verdict === 'safe' ? 'Lan báo an toàn, ' : ''
   const end: Record<string, string> = {
     canceled: 'Mẹ đã hủy, chưa mất tiền', sentOk: `Mẹ đã chuyển ${amt}`, sentPlain: `Mẹ đã chuyển ${amt}`,
-    sentWarn: `Mẹ vẫn chuyển ${amt}`, reported: 'Mẹ đã chuyển, đã phản ánh MoMo', deleted: 'Mẹ đã xóa tin', none: 'Đã xem',
+    sentWarn: `Mẹ vẫn chuyển ${amt}`, reported: 'Mẹ đã chuyển, đã báo ngân hàng', deleted: 'Mẹ đã xóa tin', none: 'Đã xem',
   }
   const now = s.res ? end[s.res] : s.paid ? `Mẹ đã chuyển ${amt}` : s.me === 'hold' ? 'Tiền đang được giữ lại' : 'Đang chờ'
   return lan + now
+}
+// A transfer that went out without fitting a habit counts toward today's off-habit transfers (layer Y).
+const bumpOff = (s: State): Partial<State> => { const L = layersFor(s); return L && !L.habit.fit ? { offToday: s.offToday + 1 } : {} }
+// What AI-1 is told about Mẹ's routine: the learned habits and how this transfer compares (code decides both).
+export function routineFor(s: State): string {
+  const L = layersFor(s)
+  const at = clockText(s.clock ?? clockOf())
+  return `Thói quen: ${s.habit.summary}. Lần này: ${at}. ${L?.habit.line ?? ''}`.slice(0, 600)
 }
 const freezeHistory = (s: State): Hist[] =>
   s.history[0] && s.history[0].id === s.flow && !s.history[0].outcome ? [{ ...s.history[0], outcome: outcomeText(s) }, ...s.history.slice(1)] : s.history
@@ -282,8 +303,12 @@ export function derive(s: State) {
   const firstOn = isSplit && s.first
   // limit 0 (box emptied) means no daily limit.
   const overOn = isSplit && s.limit > 0 && TODAY_SENT > s.limit
-  const newBig = isNewBig(s)
-  const cleanTrig = firstOn || overOn || newBig
+  const L = layersFor(s)
+  const lit = L?.lit ?? []
+  const newBig = !!L?.newBig
+  // Layers the AI's scenarios do not cover (B, C, D, X, Y, Z): with AI-1 at Xanh they still make it "Cần hỏi lại".
+  const ruleLit = lit.filter((l) => l.id !== 'A')
+  const cleanTrig = firstOn || overOn || ruleLit.length > 0
   const ai1Level = s.ai1.st === 'done' ? s.ai1.r!.level : null
   const objective = isFlag || cleanTrig || s.remote || ai1Level === 'Vang' || ai1Level === 'Do'
   const fx = finalTx(s)
@@ -310,12 +335,12 @@ export function derive(s: State) {
     rows.push({
       k: 'Chuyện gì',
       v: s.after ? `Mẹ vẫn chuyển ${amtShort} sau khi Trợ lý khuyên dừng`
-        : isFlag ? `${verb} ${amtShort} cho người MoMo cảnh báo` : isSplit ? `${verb} ${amtShort} cho người lạ, lần 2 hôm nay` : `${verb} ${amtShort} cho ${s.tx.name}`,
+        : isFlag ? `${verb} ${amtShort} cho người bị ngân hàng cảnh báo` : isSplit ? `${verb} ${amtShort} cho người lạ, lần 2 hôm nay` : `${verb} ${amtShort} cho ${s.tx.name}`,
       dot: 'var(--guardian)',
     })
-    if (isSplit) rows.push({ k: 'Khác thường', v: 'MoMo chưa gắn cờ, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
-    if (newBig) rows.push({ k: 'Người nhận mới', v: 'Lần đầu chuyển cho người này, số tiền lớn', dot: 'var(--yellow)' })
-    if (s.remote) rows.push({ k: 'Máy Mẹ', v: 'Có dấu hiệu bị điều khiển từ xa', dot: 'var(--red)' })
+    if (isSplit) rows.push({ k: 'Khác thường', v: 'Ngân hàng chưa cảnh báo, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
+    for (const l of ruleLit) rows.push({ k: `Lớp ${l.id} · ${l.name}`, v: l.detail, dot: l.id === 'D' ? 'var(--red)' : 'var(--yellow)' })
+    if (L?.habit.fit) rows.push({ k: 'Thói quen', v: L.habit.line, dot: 'var(--green)' })
     if (said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
     if (s.contra && s.tx.note) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
     if (!s.t[1] && isFlag && s.tx.note) rows.push({ k: 'Dấu hiệu', v: `Lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
@@ -342,7 +367,7 @@ export function derive(s: State) {
     act: fakeKin ? 'Có người đang giả làm bạn để nhắn Mẹ. Hãy gọi Mẹ bằng số của bạn.'
       : askLink ? 'Gọi hỏi thăm Mẹ, nhắc Mẹ chưa bấm link trong tin.'
       : ctx === 'ask' ? 'Gọi hỏi thăm Mẹ về tin nhắn này.'
-      : s.after ? 'Gọi Mẹ ngay, xem Mẹ có cần báo MoMo không.'
+      : s.after ? 'Gọi Mẹ ngay, xem Mẹ có cần báo ngân hàng không.'
       : s.remote && s.level === 'strong' ? 'Gọi Mẹ ngay. Máy Mẹ có thể đang bị người lạ điều khiển, hãy tạm khóa chuyển tiền.'
       : s.level === 'strong' ? 'Gọi Mẹ ngay, nhắc Mẹ dừng chuyển tiền.'
       : s.paid ? 'Gọi hỏi thăm Mẹ vừa chuyển cho ai.' : 'Gọi hỏi thăm Mẹ định chuyển cho ai.',
@@ -371,25 +396,25 @@ export function derive(s: State) {
   let scamLabel = 'Lừa đảo, khuyên Mẹ hủy'
   let safeLabel = 'An toàn'
   if (ctx === 'ask') { scamLabel = 'Lừa đảo, dặn Mẹ xóa tin'; safeLabel = 'Không sao' }
-  else if (s.paid) { scamLabel = 'Lừa đảo, khuyên Mẹ báo MoMo'; safeLabel = 'Ổn' }
+  else if (s.paid) { scamLabel = 'Lừa đảo, khuyên Mẹ báo ngân hàng'; safeLabel = 'Ổn' }
 
   let doneTitle = 'Đã báo Mẹ'
   let doneText = 'Mẹ tự quyết bước tiếp theo.'
   if (s.verdict === 'scam') {
-    doneTitle = ctx === 'ask' ? 'Đã dặn Mẹ' : s.paid ? 'Đã khuyên Mẹ báo MoMo' : 'Đã khuyên Mẹ hủy'
-    doneText = 'Mẹ là người bấm quyết định.' + (s.report ? ' Đã phản ánh cho MoMo.' : '')
+    doneTitle = ctx === 'ask' ? 'Đã dặn Mẹ' : s.paid ? 'Đã khuyên Mẹ báo ngân hàng' : 'Đã khuyên Mẹ hủy'
+    doneText = 'Mẹ là người bấm quyết định.' + (s.report ? ' Đã báo ngân hàng.' : '')
   } else if (s.verdict === 'self') {
     doneTitle = 'Mẹ đã tự hủy chuyển'
     doneText = 'Không cần làm gì thêm.'
   }
 
   const histText = s.blocked > 0 ? `Hôm nay đã chặn ${s.blocked} vụ` : s.warns > 0 ? `Hôm nay có ${s.warns} cảnh báo đã xem` : 'Mọi thứ vẫn ổn nha'
-  let holdText = s.t[0] ? 'Lan đã được báo và sẽ gọi Mẹ.' : 'Mẹ đã tắt báo Lan. Mẹ tự gọi Lan nhé.'
-  if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài MoMo, hoặc tự hủy chuyển.'
-  // Two or more signs together (MoMo's flag counts as one) hold the money straight away, no questions.
-  const signalCount = new Set(s.ai1.r?.scenarios ?? []).size + (isFlag ? 1 : 0) + (newBig ? 1 : 0)
+  // Remote control: Lan is told even when Mẹ turned that off (strongTransfer), so say so (fixed 13/12).
+  let holdText = s.t[0] || s.remote ? 'Lan đã được báo và sẽ gọi Mẹ.' : 'Mẹ đã tắt báo Lan. Mẹ tự gọi Lan nhé.'
+  if (s.noAns) holdText = s.backup ? `Lan chưa nghe máy. Người Bảo Hộ đã báo thêm ${s.backup}.` : 'Lan chưa nghe máy. Mẹ gọi tổng đài ngân hàng, hoặc tự hủy chuyển.'
+  // Two or more layers lit hold the money straight away, no questions (AI-1 at Đỏ already means two scenarios).
   // Signs of remote control alone are enough to hold: the person tapping may not be Mẹ.
-  const holdNow = ai1Level === 'Do' || signalCount >= 2 || s.remote
+  const holdNow = ai1Level === 'Do' || lit.length >= 2 || s.remote
 
   const M = s.me, C = s.con
   let aiMe = 'Bước này không dùng AI'
@@ -464,7 +489,9 @@ export function derive(s: State) {
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
     sendLabel: objective ? 'Tiếp tục' : 'Chuyển',
     proceedLabel: holdNow ? (s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
-    newBig, tu: s.mode === 'tu', typed: s.tx.source === 'manual' || s.tx.source === 'paste',
+    newBig, lit, ruleLit, habitCheck: L?.habit ?? null, clockText: clockText(s.clock ?? clockOf()),
+    layerReason: ruleLit.length ? x(ruleLit.map((l) => l.detail).join('. ') + '.') : '',
+    tu: s.mode === 'tu', typed: s.tx.source === 'manual' || s.tx.source === 'paste',
     qText: x(keyQuestion(s.qset)),
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,
@@ -639,9 +666,24 @@ export function useDemo() {
   }
   const doStillSend = () => {
     const p = sRef.current
-    upd({ me: 'result', res: 'sentWarn', paid: true, after: true, faceFor: null, ...alertLan(p, 'strong', { ctx: 'transfer', after: true }) })
+    upd({ me: 'result', res: 'sentWarn', paid: true, after: true, faceFor: null, ...bumpOff(p), ...alertLan(p, 'strong', { ctx: 'transfer', after: true }) })
     if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], p.ai2.r?.cau_tra_loi ?? null)
   }
+
+  // Learn Mẹ's habits once per page: the AI labels each past transfer's purpose and writes the habit in plain words;
+  // the hours and amounts are worked out in code. Without the AI the keyword guess is used (already in state).
+  useEffect(() => {
+    if (!aiConfigured) return
+    let live = true
+    upd((p) => ({ habit: { ...p.habit, loading: true } }))
+    const rows = PAST_30.map((t) => ({ thu: t.dow, gio: `${t.h}:${String(t.m).padStart(2, '0')}`, nguoi_nhan: t.name, so_tien: t.amount, noi_dung: t.note }))
+    hocThoiQuen(rows, derive(sRef.current).addr).then((r) => {
+      if (!live) return
+      const list = learnHabits(PAST_30, r.muc_dich)
+      upd({ habit: { by: 'ai', list, summary: r.tom_tat || habitSummary(list), loading: false } })
+    }).catch(() => { if (live) upd((p) => ({ habit: { ...p.habit, loading: false } })) })
+    return () => { live = false }
+  }, [])
 
   const loginOf = (r: LoginRole) => (r === 'me' ? sRef.current.meLogin : sRef.current.lanLogin)
   const setLogin = (r: LoginRole, L: Partial<Login>) => upd({ [r === 'me' ? 'meLogin' : 'lanLogin']: { ...loginOf(r), ...L } } as Partial<State>)
@@ -652,7 +694,7 @@ export function useDemo() {
     if (!aiConfigured) { upd({ ai1: { st: 'error', err: 'Chưa nối Trợ lý AI.' } }); return null }
     upd({ ai1: { st: 'loading' } })
     try {
-      const r = await nhanDien(tx.gd, undefined, derive(sRef.current).addr)
+      const r = await nhanDien(tx.gd, undefined, derive(sRef.current).addr, routineFor(sRef.current))
       if (id !== run.current || seq !== ai1Seq.current) return null
       upd({ ai1: { st: 'done', r } })
       return r
@@ -694,7 +736,7 @@ export function useDemo() {
       upd({ ...base, me: 'yellow', ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
       if (p.mode === 'tu') startCool(); else startCd(p.hold)
     } else {
-      upd({ ...base, me: 'ack', paid: true, contra: p.tx.momoFlag, ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
+      upd({ ...base, me: 'ack', paid: true, contra: p.tx.momoFlag, ...bumpOff(p), ...alertLan({ ...p, ...base }, 'mild', { ctx: 'transfer' }) })
     }
   }
 
@@ -725,7 +767,7 @@ export function useDemo() {
     // Lock in a typed amount so every later screen and the AI summary use it.
     upd({ tx: finalTx(sRef.current) })
     const d = derive(sRef.current)
-    if (!d.objective) { upd({ me: 'result', res: 'sentPlain' }); return }
+    if (!d.objective) { upd({ me: 'result', res: 'sentPlain', ...bumpOff(sRef.current) }); return }
     // "Mẹ tự quyết" with two or more signs: straight to the warning (it already shows the finding).
     if (sRef.current.mode === 'tu' && d.holdNow) { strongTransfer({}, null); return }
     upd({ me: 'verdict' })
@@ -738,7 +780,7 @@ export function useDemo() {
     if (p.me !== 'verdict') return
     if (d.holdNow) { strongTransfer({}, null); return }
     if (p.t[1]) { upd({ me: 'ai', q: 0, ans: [], spoken: [], ai2: IDLE, qset: chooseQuestionSet(p.ai1.r?.scenarios ?? []) }); return }
-    upd({ me: 'ack', paid: true, contra: false, ...alertLan(p, 'mild', { ctx: 'transfer' }) })
+    upd({ me: 'ack', paid: true, contra: false, ...bumpOff(p), ...alertLan(p, 'mild', { ctx: 'transfer' }) })
   }
 
   const askAssistant = async (input: AskInput) => {
@@ -781,6 +823,7 @@ export function useDemo() {
     clearInterval(iv.current)
     const k = sRef.current
     put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, meLogin: DONE_LOGIN, lanLogin: DONE_LOGIN, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1,
+      habit: k.habit, clock: demo.at, offToday: demo.offToday ?? 0,
       // The one-tap demos run "Lan cùng quyết" unless the demo itself is the "Mẹ tự quyết" one.
       mode: demo.mode ?? 'cung', remote: !!demo.remote, ...(demo.mode === 'tu' ? { t: [false, true, false] as State['t'], hold: false } : {}) })
     const start = run.current
@@ -837,7 +880,7 @@ export function useDemo() {
   const restore = () => upd((p) => ({ me: p.mb, con: p.cb }))
 
   const actions = {
-    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, remote: sRef.current.remote, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
+    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), habit: sRef.current.habit, honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, remote: sRef.current.remote, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
     setScenario: (id: 'flag' | 'clean') => {
       const tx = id === 'flag' ? TX_FLAG : TX_CLEAN
       const p = sRef.current
@@ -906,6 +949,9 @@ export function useDemo() {
     // Demo only: pretend 24 hours have passed.
     applyPending: () => upd((p) => (p.pendingProt ? { ...p.pendingProt.patch, pendingProt: null } : {})),
     flipRemote: () => upd((p) => ({ remote: !p.remote })),
+    // Demo panel: the time on Mẹ's phone (null = real clock) and how many off-habit transfers went out today.
+    setClock: (clock: Clock | null) => upd({ clock }),
+    setOffToday: (n: number) => upd({ offToday: Math.max(0, Math.min(9, n)) }),
     flipLanLock: () => {
       const p = sRef.current
       if (p.lanLock) lowerProt('lanLock', { lanLock: false }, 'không cho Lan tạm khóa ví')
@@ -1043,7 +1089,7 @@ export function advice(s: State, amtShort: string) {
   const map = {
     cancel: { title: 'Lan khuyên Mẹ hủy', text: 'Lan đã gọi và thấy có dấu hiệu lừa đảo.', pLabel: `Hủy chuyển ${amtShort}`, bg: 'var(--red)', sLabel: 'Để Mẹ xem lại' },
     safe: { title: 'Lan xác nhận an toàn', text: 'Mẹ tự quyết có chuyển tiếp hay không.', pLabel: `Chuyển ${amtShort}`, bg: 'var(--brand)', sLabel: 'Không chuyển nữa' },
-    report: { title: 'Lan khuyên Mẹ báo MoMo', text: 'Báo sớm để MoMo kiểm tra giao dịch.', pLabel: 'Phản ánh giao dịch', bg: 'var(--brand)', sLabel: 'Để sau' },
+    report: { title: 'Lan khuyên Mẹ báo ngân hàng', text: 'Báo sớm để ngân hàng kiểm tra giao dịch.', pLabel: 'Báo ngân hàng', bg: 'var(--brand)', sLabel: 'Để sau' },
     del: { title: 'Lan dặn Mẹ xóa tin', text: 'Đừng bấm link, đừng cài app trong tin đó.', pLabel: 'Đã xóa tin', bg: 'var(--brand)', sLabel: '' },
     ok: { title: 'Lan xem rồi, không sao', text: 'Mẹ yên tâm nhé.', pLabel: 'Về trang chính', bg: 'var(--brand)', sLabel: '' },
   }
@@ -1055,8 +1101,8 @@ export function result(s: State, amtShort: string) {
     canceled: { title: 'Mẹ an toàn rồi', text: `Đã hủy chuyển ${amtShort}.`, bg: 'var(--green-bg)', color: 'var(--green)' },
     sentOk: { title: `Đã chuyển ${amtShort}`, text: 'Lan xác nhận an toàn.', bg: 'var(--green-bg)', color: 'var(--green)' },
     sentPlain: { title: `Đã chuyển ${amtShort}`, text: 'Giao dịch thành công.', bg: 'var(--green-bg)', color: 'var(--green)' },
-    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.mode === 'tu' ? 'Giao dịch thành công.' : s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: '#F0E9EE', color: 'var(--text-2)' },
-    reported: { title: 'Đã gửi phản ánh', text: 'MoMo sẽ kiểm tra giao dịch này.', bg: 'var(--green-bg)', color: 'var(--green)' },
+    sentWarn: { title: `Đã chuyển ${amtShort}`, text: s.mode === 'tu' ? 'Giao dịch thành công.' : s.t[0] ? 'Lan đã được báo.' : 'Mẹ đã tắt báo Lan.', bg: 'var(--brand-soft)', color: 'var(--text-2)' },
+    reported: { title: 'Đã báo ngân hàng', text: 'Ngân hàng sẽ kiểm tra giao dịch này.', bg: 'var(--green-bg)', color: 'var(--green)' },
     deleted: { title: 'Mẹ an toàn rồi', text: 'Đã xóa tin lạ.', bg: 'var(--green-bg)', color: 'var(--green)' },
     none: { title: 'Mẹ yên tâm nhé', text: 'Lan luôn ở đây.', bg: 'var(--green-bg)', color: 'var(--green)' },
   }

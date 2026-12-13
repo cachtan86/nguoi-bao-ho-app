@@ -12,6 +12,6 @@ const PHOTO: Record<string, string> = {
 export function Face({ who, size = 56, ring }: { who: string; size?: number; ring?: boolean }) {
   const src = PHOTO[who]
   const style = { width: size, height: size, boxShadow: ring ? '0 0 0 16px rgba(255,255,255,.08)' : undefined }
-  if (!src) return <span className="face av" style={{ ...style, fontSize: size * 0.4, color: 'var(--brand)' }} aria-hidden="true">{who[0]?.toUpperCase()}</span>
+  if (!src) return <span className="face av" style={{ ...style, fontSize: size * 0.4, color: 'var(--brand-deep)' }} aria-hidden="true">{who[0]?.toUpperCase()}</span>
   return <img className="face" src={src} alt="" width={size} height={size} style={{ ...style, objectFit: 'cover' }} />
 }

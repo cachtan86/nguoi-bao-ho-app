@@ -1,4 +1,5 @@
 import type { GiaoDich } from './ai'
+import type { Clock } from './habits'
 
 // A transfer as the screen shows it plus what the AI receives.
 export type Tx = {
@@ -157,10 +158,12 @@ export const TX_CLEAN: Tx = {
 
 // The three one-tap demos from G2-05 (G2-05_MockScenarios_3Buttons_Son.json). Inputs only; every result comes from the AI.
 export type Demo = {
-  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien' | 'chiem_may'; label: string; tx: Tx; answers: string[]
+  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien' | 'chiem_may' | 'lech_gio'; label: string; tx: Tx; answers: string[]
   // 01/12: run with "Mẹ tự quyết" (no alert to Lan), or type an account number the way a caller dictates it.
   // remote: the phone shows signs of being controlled from afar (a strange link installed a remote-control app).
   mode?: 'tu'; manual?: ManualDraft; remote?: boolean
+  // 13/12: the time on Mẹ's phone during the demo (dow 0 = Chủ nhật), and off-habit transfers already sent today.
+  at: Clock; offToday?: number
 }
 
 // The caller reads out an account number and an amount; the note is "clean" so only the new rule and Mẹ's answer catch it.
@@ -168,11 +171,11 @@ const DICTATED: ManualDraft = { ...EMPTY_MANUAL, bank: 'MB Bank', acc: '03567890
 
 export const DEMOS: Demo[] = [
   {
-    id: 'cong_an', label: 'Giả danh công an', tx: TX_FLAG,
+    id: 'cong_an', label: 'Giả danh công an', tx: TX_FLAG, at: { dow: 5, h: 21, m: 10 },
     answers: ['Có, họ nói họ là công an quận', 'Không, không ai dặn tôi giữ bí mật cả', 'Ừ đúng rồi, họ đang giữ máy chỉ tôi từng bước', 'Không, không ai dặn gì'],
   },
   {
-    id: 'dau_tu', label: 'Đầu tư lãi cao',
+    id: 'dau_tu', label: 'Đầu tư lãi cao', at: { dow: 3, h: 15, m: 30 },
     tx: {
       id: 'dau_tu', name: 'TRAN THI B', acc: '0987 654 321', bank: 'Ngân hàng (mẫu demo)', amt: '10.000.000 đ', amtShort: '10 triệu', note: 'góp vốn hội nhóm đầu tư lãi 15%/tháng', momoFlag: true, amountInQr: true,
       gd: { momo_flag_vao: 'Vang', nguon: 'chuyen_tien', noi_dung: 'gop von hoi nhom dau tu lai 15 phan tram thang', so_tien: 10000000, nguoi_nhan: 'TRAN THI B' },
@@ -183,11 +186,13 @@ export const DEMOS: Demo[] = [
   // Added 30/11 (review): a case with one sign only, so the demo shows AI-2 asking Mẹ the key question.
   // A clean account, first transfer to this person and over Mẹ's daily limit; Mẹ answers yes → money held.
   {
-    id: 'hoi_lai', label: 'Trợ lý hỏi lại', tx: TX_CLEAN,
+    // 7:20 on a Tuesday is Mẹ's market hour, so only the new-recipient layer (B) lights up.
+    id: 'hoi_lai', label: 'Trợ lý hỏi lại', tx: TX_CLEAN, at: { dow: 2, h: 7, m: 20 },
     answers: ['Không', 'Không', 'Có, họ đang giữ máy chỉ tôi bấm từng bước', 'Không'],
   },
   {
-    id: 'nguoi_quen', label: 'Chuyển cho người quen',
+    // Saturday evening, the hour Mẹ usually sends gifts: every layer stays dark.
+    id: 'nguoi_quen', label: 'Chuyển cho người quen', at: { dow: 6, h: 19, m: 30 },
     tx: {
       id: 'nguoi_quen', name: 'LE THI MAI', acc: '0111 222 333', amt: '2.000.000 đ', amtShort: '2 triệu', note: 'mừng cưới cháu Mai', momoFlag: false, amountInQr: false, known: true,
       gd: { momo_flag_vao: 'Xanh', nguon: 'chuyen_tien', noi_dung: 'mung cuoi chau Mai', so_tien: 2000000, nguoi_nhan: 'LE THI MAI' },
@@ -196,18 +201,29 @@ export const DEMOS: Demo[] = [
   },
   // 01/12: same QR as "Giả danh công an", but Mẹ chose to decide alone: a strong warning on her phone, nothing sent to Lan.
   {
-    id: 'tu_quyet', label: 'Mẹ tự quyết', tx: TX_FLAG, mode: 'tu',
+    id: 'tu_quyet', label: 'Mẹ tự quyết', tx: TX_FLAG, mode: 'tu', at: { dow: 5, h: 21, m: 10 },
     answers: ['Có, họ nói họ là công an quận', 'Không', 'Ừ đúng rồi, họ đang giữ máy chỉ tôi từng bước', 'Không'],
   },
   // 01/12: no QR. The caller dictates an account number and 45 million; Mẹ answers that someone is on the phone.
   {
-    id: 'goi_dien', label: 'Bị gọi điện, tự nhập STK', tx: txFromManual(DICTATED), manual: DICTATED,
+    // 8:30 is Mẹ's usual medicine hour: one layer (B), so the assistant asks the key question.
+    id: 'goi_dien', label: 'Bị gọi điện, tự nhập STK', tx: txFromManual(DICTATED), manual: DICTATED, at: { dow: 2, h: 8, m: 30 },
     answers: ['Không', 'Không', 'Có, họ đang gọi điện đọc số cho tôi nhập', 'Không'],
   },
   // 01/12 tối: a strange link installed a remote-control app. Even though Mẹ chose to decide alone, the money is
   // held and Lan is told, because the person tapping may not be Mẹ.
   {
-    id: 'chiem_may', label: 'Bị chiếm máy qua link lạ', tx: TX_FLAG, mode: 'tu', remote: true,
+    id: 'chiem_may', label: 'Bị chiếm máy qua link lạ', tx: TX_FLAG, mode: 'tu', remote: true, at: { dow: 4, h: 22, m: 30 },
+    answers: ['Không', 'Không', 'Không', 'Không'],
+  },
+  // 13/12: nothing in the note, no warning on the account, yet a stranger at 23:05, an hour Mẹ never pays at.
+  // Two layers from Mẹ's routine (B new recipient, X off-hours) hold the money even though AI-1 sees no scam words.
+  {
+    id: 'lech_gio', label: 'Lệch giờ quen', at: { dow: 4, h: 23, m: 5 },
+    tx: {
+      id: 'lech_gio', name: 'HOANG VAN E', acc: '0377 889 900', bank: 'Ngân hàng (mẫu demo)', amt: '3.000.000 đ', amtShort: '3 triệu', note: 'tien hang', momoFlag: false, amountInQr: true,
+      gd: { momo_flag_vao: null, nguon: 'chuyen_tien', noi_dung: 'tien hang', so_tien: 3000000, nguoi_nhan: 'HOANG VAN E' },
+    },
     answers: ['Không', 'Không', 'Không', 'Không'],
   },
 ]

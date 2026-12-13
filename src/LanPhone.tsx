@@ -22,7 +22,7 @@ const Avatar = ({ size, ring }: { size: number; font?: number; ring?: boolean })
 
 // Same pink header as Mẹ's home: the guardian chibi flies in and hovers in the empty corner.
 // It greets the guardian by name (Lan, or Tuấn when Mẹ invited him).
-const Header = ({ name = 'Lan' }: { name?: string }) => (<div className="hdr hdr-fly"><span className="hdr-tag">MoMo Gia Đình</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">{name}</p>
+const Header = ({ name = 'Lan' }: { name?: string }) => (<div className="hdr hdr-fly"><span className="hdr-tag">Người Bảo Hộ</span><p className="sm">Chào buổi {timeOfDay()},</p><p className="lg">{name}</p>
   <img src="/chibi-bay.webp" alt="" aria-hidden="true" className="chibi-fly" width={112} height={116} /></div>)
 
 function Rows({ d }: { d: Derived }) {
@@ -76,7 +76,7 @@ function BlockedList({ s, d, a }: { s: State; d: Derived; a: Actions }) {
       {s.blockedList.map((b) => (
         <div key={b.id} className="card" style={{ gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="ic" style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--red-bg, #FDE7E7)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><I.Ban size={24} /></span>
+            <span className="ic" style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--red-bg, #FDECEC)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><I.Ban size={24} /></span>
             <div style={{ minWidth: 0 }}><p className="t2" style={{ overflowWrap: 'anywhere' }}>{b.name}</p><p className="mu" style={{ fontSize: 15 }}>{b.time}</p></div>
           </div>
           {b.acc && <Field k="Số tài khoản" v={b.acc} />}
@@ -195,7 +195,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
           )}
           {!showHist ? null : d.lanHistory.length === 0 ? (
             <div className="card ctr" style={{ padding: '28px 20px', gap: 12 }}>
-              <ChibiHero size={130} />
+              <ChibiHero pose="nam" size={130} />
               <p className="t2" style={{ fontSize: 22 }}>Mẹ đang an toàn</p>
               <p className="mu">Chưa có cảnh báo nào</p>
             </div>
@@ -220,7 +220,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--green)' }} aria-label="Đang bật" /></div>
           {showHist && s.blockedList.length > 0 && (
             <button className="card row" onClick={a.toBlocked} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
-              <span style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--red-bg, #FDE7E7)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><I.Ban size={26} /></span>
+              <span style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--red-bg, #FDECEC)', color: 'var(--red)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><I.Ban size={26} /></span>
               <div style={{ flex: 1 }}><p className="t2">Mẹ đã chặn {s.blockedList.length} vụ</p><p className="mu" style={{ fontSize: 17 }}>Xem tên, số tài khoản để trình báo</p></div>
               <I.Chevron size={22} />
             </button>
@@ -232,7 +232,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
 
     case 'alert':
       return (<>
-        <div className="hdr alert-hdr" style={{ background: 'var(--red)' }} role="alert">
+        <div className="hdr alert-hdr" style={{ background: 'var(--red)', color: '#fff' }} role="alert">
           <p className="alert-kicker"><I.Alert size={18} />Cần gọi ngay</p>
           <p className="alert-title">Mẹ cần bạn ngay</p>
         </div>
@@ -266,7 +266,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'calling':
       return (<div className="dark">
         <Avatar size={120} font={48} ring />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>Đang gọi…</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#E8DFCF' }}>Đang gọi…</p>
         <div className="sp" />
         <CallBtn label="Hủy cuộc gọi" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
       </div>)
@@ -274,7 +274,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
     case 'incoming':
       return (<div className="dark">
         <Avatar size={120} font={48} ring />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>đang gọi bạn…</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#E8DFCF' }}>đang gọi bạn…</p>
         <div className="sp" />
         <div style={{ display: 'flex', gap: 72 }}>
           <CallBtn label="Từ chối" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
@@ -288,7 +288,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
         <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>Mẹ</p><p style={{ fontSize: 19, color: '#9FE0BC' }}>00:42</p>
         {s.ctx && (
           <div style={{ marginTop: 28, background: 'rgba(255,255,255,.1)', borderRadius: 18, padding: '14px 16px', textAlign: 'left', width: '100%' }}>
-            <p style={{ fontSize: 16, color: '#E2D9E0' }}>Nên nói</p><p style={{ marginTop: 4, fontSize: 19, fontWeight: 600 }}>{d.sayText}</p>
+            <p style={{ fontSize: 16, color: '#E8DFCF' }}>Nên nói</p><p style={{ marginTop: 4, fontSize: 19, fontWeight: 600 }}>{d.sayText}</p>
           </div>
         )}
         <div className="sp" />
@@ -303,8 +303,8 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
         <button className="btn r" onClick={a.scam} style={{ minHeight: 68 }}>{d.scamLabel}</button>
         <button className="btn o" onClick={a.safe} style={{ minHeight: 68 }}>{d.safeLabel}</button>
         <div className="card row" style={{ gap: 12, marginTop: 8 }}>
-          <span style={{ flex: 1, fontSize: 19, fontWeight: 600 }}>Phản ánh cho MoMo</span>
-          <button className={`sw${s.report ? ' on' : ''}`} aria-label="Phản ánh cho MoMo" aria-pressed={s.report} onClick={a.toggleReport}><span className="knob" /></button>
+          <span style={{ flex: 1, fontSize: 19, fontWeight: 600 }}>Báo ngân hàng</span>
+          <button className={`sw${s.report ? ' on' : ''}`} aria-label="Báo ngân hàng" aria-pressed={s.report} onClick={a.toggleReport}><span className="knob" /></button>
         </div>
       </div>)
 

@@ -18,6 +18,7 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
+        "npm:@fontsource/be-vietnam-pro@^5.3.1",
         "npm:@supabase/realtime-js@^2.119.2",
         "npm:@types/react-dom@^19.3.0",
         "npm:@types/react@^19.3.3",

@@ -1,19 +1,18 @@
 # Người Bảo Hộ — ghi chú cho Claude Code
 
-Concept tính năng chống lừa đảo trong MoMo, bài dự thi Imagine the Future Workspace. Đội: Sơn, Huy (BTC không cho thêm thành viên). Hạn vòng loại 03/12/2026, nên dừng sửa code sớm để còn thời gian đóng gói và quay video.
+App chống lừa đảo cho bố mẹ lớn tuổi, con là người bảo hộ. Ban đầu là bài dự thi Imagine the Future Workspace (MoMo); từ 13/12 nhóm phát triển tiếp thành sản phẩm riêng. Đội: Sơn, Huy.
 Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. Đọc file đó trước, đừng đoán lại.
 
-## Khóa sau khi nộp (bắt buộc)
+## Sau cuộc thi (13/12)
 
-- Hạn vòng loại 03/12/2026; nhóm nộp ngày 02/12. **Từ lúc nộp không sửa mã nguồn, slide hay bản đang chạy**: không commit, không push, không `vercel deploy`, không `supabase functions deploy`, không `secrets set`, không chạy migration, kể cả khi được nhờ "sửa nhanh". Gặp yêu cầu như vậy thì nhắc quy tắc này và hỏi nhóm.
-- Bản đang chạy phải sống tới hết 11/12/2026 (giám khảo thử). Workflow `.github/workflows/giu-supabase-chay.yml` gọi hàm `push` mỗi ngày để Supabase gói miễn phí không tự tạm dừng (dừng sau 7 ngày không truy cập). Workflow chỉ đọc, không sửa sản phẩm; đừng tắt hay xóa nó trước 12/12.
-- Được phép sau khi nộp: đọc code, chạy thử trên máy, xem log, kiểm tra trang còn chạy.
+- Bài thi không qua vòng loại. Từ 13/12 nhóm phát triển tiếp thành sản phẩm của nhóm (đăng LinkedIn), nên khóa "không sửa sau khi nộp" đã bỏ. Commit, push, deploy vẫn chỉ làm khi nhóm bảo.
+- Workflow `.github/workflows/giu-supabase-chay.yml` gọi hàm `push` mỗi ngày để Supabase gói miễn phí không tự tạm dừng. Muốn tắt hay xóa thì hỏi nhóm.
 
 ## Lệnh
 
 - Chạy thử: `npm run dev` → http://localhost:5173 (Chrome)
 - Build: `npm run build` (gồm `tsc -b`, phải hết lỗi kiểu)
-- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 18 test, tất cả phải đạt.
+- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 20 test, tất cả phải đạt.
 - Test hàm push (không cần mạng): `cd supabase/functions/push` rồi `deno test --no-lock --allow-env --allow-read core.test.ts`. Hiện có 5 test.
 - Thử 2 máy trên 1 máy tính: mở 2 tab `http://localhost:5173/?phong=12345`, một tab vai Mẹ, một tab vai Lan (nối qua BroadcastChannel).
 
@@ -24,7 +23,8 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 - Quy tắc đã chốt:
   - Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi.
   - 1 dấu hiệu: hỏi đúng 1 câu. Trả lời Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
-  - Từ 01/12 (nhóm duyệt): người nhận lần đầu + số tiền từ 5 triệu trở lên (hoặc vượt hạn mức Mẹ đặt) tính là 1 dấu hiệu (`isNewBig` trong `useDemo.ts`, tắt được bằng công tắc “Báo Lan lần đầu”). Người nhận quen (`known`) không tính. Không hiện thành dòng riêng: khi chỉ có dấu hiệu này, thẻ Trợ lý ghi “Cần hỏi lại”.
+  - Từ 13/12 (nhóm duyệt): dấu hiệu = số lớp sáng trong 7 lớp A–Z (`layersOf` trong `src/layers.ts`, gọi qua `layersFor` trong `useDemo.ts`; `holdNow = AI-1 Đỏ || số lớp >= 2 || remote`). A nội dung (kịch bản AI-1), B người nhận (cờ MoMo, hoặc lần đầu từ 1 triệu; lần đầu + từ 5 triệu vẫn chỉ 1 dấu hiệu, tắt được bằng “Báo Lan lần đầu”), C số tiền (người quen, từ 5 triệu hoặc vượt hạn mức), D bối cảnh (`remote`), X lệch giờ quen, Y quá 3 lần ngoài thói quen/ngày, Z mục đích lạ. X, Y, Z tính từ thói quen học được (`src/habits.ts`): ngoài thói quen được tối đa 3 lần/ngày, mỗi lần dưới 1 triệu. Người nhận quen (`known` hoặc có trong 30 ngày) không tính B. Mỗi nút demo có giờ cố định (`at`), đổi giờ là đổi kết quả.
+  - AI-0 (`task: thoi_quen`) chỉ gắn mục đích cho giao dịch cũ và viết tóm tắt; khung giờ, ngày, mức tiền do code tính. AI-1 trả `muc_dich` nhưng chữ phí/phạt/đầu tư (từ khóa) luôn thắng.
   - Ở mức Vàng, và từ 01/12 cả ở màn giữ tiền (Đỏ, "Lan cùng quyết"), "Vẫn chuyển" mở sau 10 phút hoặc khi Mẹ đã nói chuyện với Lan: Lan đã được báo nhưng Mẹ vẫn là người quyết.
   - Báo Lan: "Cần gọi ngay" chỉ khi có giao dịch đang bị giữ/đã chuyển; Mẹ chỉ nhận tin lạ (Hỏi Trợ lý) thì "Cần để ý".
   - Hai cách bảo vệ (01/12), Mẹ chọn ngay sau khi đồng ý lời mời, đổi lại được trong Quy tắc: "Lan cùng quyết" (`mode: 'cung'`, luồng giữ tiền + báo Lan như trên) và "Mẹ tự quyết" (`mode: 'tu'`): từ 2 dấu hiệu bấm "Tiếp tục" ở màn chuyển tiền là sang thẳng cảnh báo mạnh trên máy Mẹ (màn `warn`, tự phát lời Mẹ dặn, không qua màn Người Bảo Hộ), không giữ chờ Lan, không báo Lan, "Vẫn chuyển" mở sau 30 giây; Lan chỉ xem lịch sử nếu Mẹ bật "Cho Lan xem lịch sử". Nút demo 1 chạm chạy "Lan cùng quyết", trừ nút "Mẹ tự quyết".
@@ -52,17 +52,17 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 ## Thương hiệu và dữ liệu
 
 - Không dùng logo, linh vật hay hình minh họa gốc của MoMo; hình minh họa tự vẽ.
-- Font: Momo Trust Sans / Display / Signature (font mở OFL-1.1, qua Fontsource), nhóm chốt ngày 30/11. Màu chính #EC2F96, nền #FFF4FA, chữ #313131 / #737373.
+- Từ 13/12 dùng bộ nhận diện riêng “Vàng Giữ Nhà” (không dùng tên, logo, màu hồng hay linh vật của ví điện tử hay ngân hàng nào): font Be Vietnam Pro (OFL-1.1, qua Fontsource); vàng #F5B700 với chữ trên nền vàng #231C14 (`--on-brand`, không dùng chữ trắng trên vàng), chữ vàng đậm #8A5A00 (`--brand-deep`) khi cần chữ màu thương hiệu, nền #FFFBF2, chữ #231C14 / #5E5448. Linh vật là chú chó vàng mặc áo khoác có huy hiệu khiên.
 - Tên, số tài khoản, số tiền trong `scenarios.ts` đều là ví dụ. Không dùng dữ liệu thật của ai.
 
 ## Sau mỗi lần sửa code
 
-1. `npm run build`, 18 test hàm AI và 5 test hàm push đều đạt.
-2. Thử lại 7 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Trợ lý hỏi lại, Chuyển cho người quen, Mẹ tự quyết, Bị gọi điện, tự nhập STK, Bị chiếm máy qua link lạ) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
+1. `npm run build`, 20 test hàm AI và 5 test hàm push đều đạt.
+2. Thử lại 8 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Trợ lý hỏi lại, Chuyển cho người quen, Mẹ tự quyết, Bị gọi điện, tự nhập STK, Bị chiếm máy qua link lạ, Lệch giờ quen) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
 3. Cập nhật `README.md` nếu đổi thư viện, phiên bản hoặc tính năng.
 4. Nhắc nhóm đóng gói lại zip ở `FintechAI_ImagineWorkspace/03_GiaiDoan3_Launch/G3-04_SourceCode_README/` (bỏ `node_modules`, `.env*` trừ `.env.example`, `.vercel`, `supabase/.temp`, `.claude`).
 
 ## Việc cần hỏi trước khi làm
 
-- Deploy (`npx vercel deploy --prod`, `npx supabase functions deploy`, `secrets set`): bản đang chạy là link nộp bài, luôn hỏi trước.
+- Deploy (`npx vercel deploy --prod`, `npx supabase functions deploy`, `secrets set`): luôn hỏi trước. Vercel deploy từ một bản chép không có `.git`.
 - Thêm thư viện mới, đổi model Gemini, đổi quy tắc chấm mức.

@@ -7,6 +7,10 @@ export type Level = (typeof LEVELS)[number]
 // link_gia and gia_nguoi_than added 30/11 (review: fake EVN payment link was tagged 'Dụ cài app'; fake child was missed).
 export const SCENARIOS = ['ep_khan_cap', 'doa_phap_ly', 'hua_loi_nhuan', 'giu_bi_mat', 'du_cai_file', 'link_gia', 'gia_nguoi_than'] as const
 const VALID = new Set<string>(SCENARIOS)
+// 13/12: what a transfer is for. The app turns it into layer Z (purpose unlike Mẹ's usual ones); level stays in code.
+export const PURPOSES = ['cho', 'hoa_don', 'thuoc', 'con_chau', 'hieu_hy', 'la', 'chua_ro'] as const
+const PURPOSE_SET = new Set<string>(PURPOSES)
+const purpose = (v: unknown) => (typeof v === 'string' && PURPOSE_SET.has(v) ? v : null)
 const ANSWERS = new Set(['Co', 'Khong', 'KhongRo'])
 export const QUESTION_SETS = prompts.ai_2_hoi_thoai_muc_vang.bo_cau_hoi
 export const QUESTIONS: string[] = QUESTION_SETS.mac_dinh
@@ -220,14 +224,38 @@ export async function nhanDien(body: Record<string, unknown>, env: Env, f: Fetch
   const xungHo = str(body.xung_ho ?? 'Mẹ', 'xung_ho', 20)
   const img = image(body.anh)
   if (img && gd.nguon !== 'tu_gui_anh') throw new HttpError(400, 'Ảnh chỉ dùng với nguon tu_gui_anh')
+  // Optional: Mẹ's learned habits and whether this transfer fits (written by the app's code).
+  const thoiQuen = body.thoi_quen == null ? null : str(body.thoi_quen, 'thoi_quen', 600)
+  const base = { ...gd, xung_ho: xungHo, ...(thoiQuen ? { thoi_quen: thoiQuen } : {}) }
   const payload = img
-    ? { ...gd, xung_ho: xungHo, yeu_cau_them: 'Có ảnh đính kèm: đọc chữ trong ảnh và xét nội dung đó. Trả thêm trường chu_trong_anh: chép lại phần chữ chính đọc được trong ảnh, tối đa 500 ký tự.' }
-    : { ...gd, xung_ho: xungHo }
+    ? { ...base, yeu_cau_them: 'Có ảnh đính kèm: đọc chữ trong ảnh và xét nội dung đó. Trả thêm trường chu_trong_anh: chép lại phần chữ chính đọc được trong ảnh, tối đa 500 ký tự.' }
+    : base
   const { out, ms, model } = await callGemini(prompts.ai_1_nhan_dien_kich_ban.system_prompt, payload, env, f, img)
   const found = Array.isArray(out.scenarios) ? [...new Set(out.scenarios.filter((s): s is string => VALID.has(s as string)))] : []
   const chuTrongAnh = img && typeof out.chu_trong_anh === 'string' ? out.chu_trong_anh.slice(0, 500) : null
   const scenarios = keepEvidenced(found, `${gd.noi_dung} ${chuTrongAnh ?? ''}`)
-  return { level: levelAI1(scenarios, gd.momo_flag_vao), scenarios, reason: cleanText(out.reason, xungHo), chu_trong_anh: chuTrongAnh, ms, model }
+  const mucDich = gd.nguon === 'chuyen_tien' ? purpose(out.muc_dich) : null
+  return { level: levelAI1(scenarios, gd.momo_flag_vao), scenarios, muc_dich: mucDich, reason: cleanText(out.reason, xungHo), chu_trong_anh: chuTrongAnh, ms, model }
+}
+
+// AI-0 (13/12): labels each past transfer's purpose and sums up Mẹ's habits in plain words.
+// The hours, days and amounts of each habit are worked out by the app's code from these labels.
+const MAX_PAST = 60
+export async function thoiQuen(body: Record<string, unknown>, env: Env, f: Fetch) {
+  const xungHo = str(body.xung_ho ?? 'Mẹ', 'xung_ho', 20)
+  const raw = body.giao_dich_cu
+  if (!Array.isArray(raw) || !raw.length || raw.length > MAX_PAST) throw new HttpError(400, `giao_dich_cu cần 1 đến ${MAX_PAST} giao dịch`)
+  const rows = raw.map((v, i) => {
+    const g = (v ?? {}) as Record<string, unknown>
+    if (!Number.isInteger(g.thu) || (g.thu as number) < 0 || (g.thu as number) > 6) throw new HttpError(400, `thu của giao dịch ${i + 1} không hợp lệ`)
+    if (typeof g.gio !== 'string' || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(g.gio)) throw new HttpError(400, `gio của giao dịch ${i + 1} không hợp lệ`)
+    if (typeof g.so_tien !== 'number' || !Number.isFinite(g.so_tien) || g.so_tien < 0) throw new HttpError(400, `so_tien của giao dịch ${i + 1} không hợp lệ`)
+    return { thu: g.thu, gio: g.gio, nguoi_nhan: str(g.nguoi_nhan, 'nguoi_nhan', 120), so_tien: g.so_tien, noi_dung: str(g.noi_dung, 'noi_dung', 140) }
+  })
+  const { out, ms, model } = await callGemini(prompts.ai_0_hoc_thoi_quen.system_prompt, { giao_dich_cu: rows, xung_ho: xungHo }, env, f)
+  if (!Array.isArray(out.muc_dich) || out.muc_dich.length !== rows.length) throw new HttpError(502, 'Trợ lý trả lời không đúng dạng, thử lại nhé.')
+  const tomTat = typeof out.tom_tat === 'string' ? cleanText(out.tom_tat.slice(0, 400), xungHo) : ''
+  return { muc_dich: out.muc_dich.map(purpose), tom_tat: tomTat, ms, model }
 }
 
 export type QuestionSet = keyof typeof QUESTION_SETS
@@ -289,7 +317,7 @@ const CORS = {
 const json = (status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } })
 
-const TASKS = { nhan_dien: nhanDien, hoi_lai: hoiLai, tom_tat: tomTat }
+const TASKS = { nhan_dien: nhanDien, hoi_lai: hoiLai, tom_tat: tomTat, thoi_quen: thoiQuen }
 
 // Best effort only: counts live per Edge isolate, not across the whole deployment.
 const hits = new Map<string, number[]>()
@@ -318,7 +346,7 @@ export async function handle(req: Request, env: Env, fetchImpl: Fetch = fetch): 
     let body: Record<string, unknown>
     try { body = await req.json() } catch { throw new HttpError(400, 'Không đọc được JSON') }
     const task = TASKS[body?.task as keyof typeof TASKS]
-    if (!task) throw new HttpError(400, 'task phải là nhan_dien, hoi_lai hoặc tom_tat')
+    if (!task) throw new HttpError(400, 'task phải là nhan_dien, hoi_lai, tom_tat hoặc thoi_quen')
     if (!env.keys.length) throw new HttpError(500, 'Chưa cấu hình khóa AI.')
     return json(200, await task(body, env, fetchImpl))
   } catch (e) {

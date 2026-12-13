@@ -1,6 +1,6 @@
-# Người Bảo Hộ · tính năng chống lừa đảo trong MoMo (concept)
+# Người Bảo Hộ · app chống lừa đảo cho bố mẹ lớn tuổi
 
-Bài dự thi **Imagine the Future Workspace** (27/11 – 02/12/2026). Đội: Sơn, Huy.
+Đội: Sơn, Huy. Bắt đầu là bài dự thi **Imagine the Future Workspace** (27/11 – 02/12/2026); từ 13/12 nhóm phát triển tiếp thành sản phẩm riêng.
 
 Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi bố mẹ sắp chuyển tiền theo kịch bản lừa đảo (giả danh công an, hứa lãi cao, dụ cài app…), app giữ tiền lại, phát lời dặn do chính bố mẹ ghi âm, Trợ lý AI hỏi lại 1 câu bằng giọng nói, và báo cho con kèm tóm tắt. Bố mẹ vẫn là người bấm quyết định.
 
@@ -8,7 +8,7 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 - **Mã nguồn:** https://github.com/cachtan86/nguoi-bao-ho-app (công khai)
 - **Thử trên 2 máy:** trên trang chính bấm “Thử trên 2 máy thật”, hoặc mở `https://nguoi-bao-ho.vercel.app/?phong=12345`, chọn vai Mẹ hoặc Lan, rồi mở vai còn lại bằng mã QR.
 
-> Concept để thảo luận sản phẩm, không dùng logo hay nhận diện thương hiệu của MoMo. Tên, số tiền, số tài khoản là ví dụ.
+> Bản thử để thảo luận sản phẩm. Tên, số tiền, số tài khoản là ví dụ.
 
 ## Tính năng
 
@@ -53,6 +53,28 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 - Chibi lấp chỗ trống ở các màn còn rộng (Báo thêm cho, Mẹ cho phép, Quy tắc Mẹ đặt, Hỏi Trợ lý, Dán link, Đã ghi nhận, Lan khuyên Mẹ, máy Lan chờ Mẹ đồng ý, Kết quả cuộc gọi). Chibi tự ẩn khi khoảng trống dưới 110px (máy nhỏ, đang mở bàn phím) nên không đẩy nút xuống.
 - Máy Lan: "MoMo Gia Đình" thành nhãn nhỏ, "Chào buổi sáng" xuống dòng riêng. Bỏ dấu chấm giữa "·" ở mọi câu chữ, viết lại bằng dấu phẩy hoặc câu liền.
 
+### Cập nhật 13/12 (sau cuộc thi, nhóm phát triển tiếp)
+
+- **AI nhận diện theo 7 lớp cảnh báo** (`src/layers.ts`). Mỗi lớp sáng là 1 dấu hiệu; quy tắc giữ nguyên: 0 lớp thì cho chuyển, 1 lớp thì hỏi Mẹ 1 câu, từ 2 lớp thì giữ tiền lại (máy bị điều khiển từ xa thì giữ ngay).
+  | Lớp | Tên | Sáng khi |
+  |---|---|---|
+  | A | Nội dung | AI-1 thấy chiêu lừa trong lời nhắn (7 kịch bản cũ). 2 kịch bản trở lên vẫn là Đỏ như trước |
+  | B | Người nhận | Tài khoản đã bị cảnh báo rủi ro, hoặc lần đầu chuyển cho người này từ 1 triệu trở lên (lần đầu + từ 5 triệu vẫn tính 1 dấu hiệu, như quy tắc 01/12) |
+  | C | Số tiền | Chuyển cho người quen nhưng từ 5 triệu trở lên hoặc vượt hạn mức Mẹ đặt |
+  | D | Bối cảnh | Máy có dấu hiệu bị điều khiển từ xa |
+  | X | Lệch giờ quen | Chuyển từ 1 triệu vào giờ Mẹ chưa từng chuyển tiền (so với 30 ngày qua, lệch quá 30 phút) |
+  | Y | Tần suất | Đã có 3 lần chuyển ngoài thói quen trong ngày |
+  | Z | Mục đích | Lời nhắn nói về phí, phạt, hồ sơ, đầu tư (luôn tính), hoặc mục đích khác hẳn mọi lần chuyển cho người này |
+- **Trợ lý học thói quen của Mẹ** (`src/habits.ts`): người lớn tuổi chuyển tiền theo lịch quen (đi chợ buổi sáng, mua thuốc thứ Ba và thứ Sáu, gửi cháu tối Chủ nhật). AI-0 mới (`task: thoi_quen`) đọc 30 ngày giao dịch mẫu, gắn mục đích cho từng giao dịch và viết lại thói quen bằng lời thường; **code** tính ngày, khung giờ và mức tiền của từng thói quen (3 lần trở lên trong 30 ngày). Chưa nối được AI thì dùng từ khóa. Màn Quy tắc có thẻ "Trợ lý đã học thói quen của Mẹ".
+- **Hạn mức ngoài thói quen**: ngoài lịch quen, Mẹ vẫn chuyển thoải mái tối đa 3 lần mỗi ngày, mỗi lần dưới 1 triệu, nên nếu bị lừa theo cách này thì mất nhiều nhất khoảng 3 triệu. Quá mức đó thì lớp X, Y, Z lên tiếng.
+- **AI-1 nhận thêm `thoi_quen` và trả thêm `muc_dich`**: Trợ lý viết lý do sát nếp sinh hoạt của Mẹ ("giờ này Mẹ chưa từng chuyển tiền"), nhưng không được tự gắn kịch bản hay đổi mức vì lệch thói quen. Chữ "phí, phạt, đầu tư" trong lời nhắn luôn thắng nhãn AI.
+- **Lời nhắn gợi ý**: dưới ô Lời nhắn (màn Chuyển tiền và Nhập số tài khoản) có vài câu bấm là điền: câu Mẹ hay ghi cho người này trước, rồi câu thường dùng theo giờ.
+- **Nút demo mới "Lệch giờ quen"** (8 nút): 23:05 tối thứ Năm, người lạ, 3 triệu, lời nhắn "tien hang", MoMo không cảnh báo, AI-1 không thấy chữ lừa, vẫn giữ tiền nhờ lớp B và X. Mỗi nút demo chạy ở một giờ cố định; "Bảng thử" có ô "Giờ trên máy Mẹ" và công tắc "đã chuyển 3 lần ngoài thói quen" để thử lớp X, Y.
+- **Nhận diện mới "Vàng Giữ Nhà"**: màu vàng #F5B700 (chữ trên nền vàng #231C14), nền kem #FFFBF2, chữ #231C14 / #5E5448, đỏ #C62828, xanh an toàn #1F7A4D, cam nhắc nhở #A14A06; font **Be Vietnam Pro**. Linh vật mới là chú chó vàng mặc áo khoác có huy hiệu khiên (chibi, mặt linh vật, icon app, favicon đều thay mới).
+- **Bỏ tên MoMo khỏi app**: nhãn "MoMo Gia Đình" thành "Người Bảo Hộ"; cờ cảnh báo người nhận, tổng đài và nút phản ánh ghi chung là "ngân hàng"; prompt AI-1 không còn nói là tính năng trong MoMo. Tên trường `momo_flag_vao` giữ nguyên để không vỡ API.
+- **Thêm 3 hình**: chó nằm (`chibi-nam.webp`) ở màn "Mẹ an toàn rồi" và thẻ "Mẹ đang an toàn" của Lan; ông cầm điện thoại (`chibi-ong.webp`) ở màn Hỏi Trợ lý; ảnh cả nhà và con sói lừa đảo (`mascot-banner.webp`) ở trang chọn vai khi thử 2 máy.
+- Sửa: máy bị điều khiển từ xa thì màn giữ tiền ghi "Lan đã được báo" (trước đó ghi "Mẹ đã tắt báo Lan" dù Lan vẫn được báo).
+
 ## Công nghệ
 
 | Phần | Dùng gì |
@@ -76,7 +98,7 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 | react, react-dom | 19.3.1 | MIT | Giao diện |
 | @supabase/realtime-js | 2.119.2 | MIT | Nối Máy Mẹ và Máy Lan |
 | qrcode-generator | 2.0.4 | MIT | Tạo mã QR mời máy thứ hai |
-| @fontsource/momo-trust-sans, momo-trust-display, momo-signature | 5.3.0 | OFL-1.1 (font mở) | Font chữ phong cách MoMo (nội dung, tiêu đề, chữ ký) |
+| @fontsource/be-vietnam-pro | 5.3.1 | OFL-1.1 (font mở) | Font chữ của bộ nhận diện mới (13/12), thay Momo Trust |
 | vite, @vitejs/plugin-react | 8.4.0, 6.3.0 | MIT | Chạy thử và build |
 | typescript | 7.0.2 | Apache-2.0 | Kiểm tra kiểu |
 | @types/react, @types/react-dom | 19.3.x | MIT | Kiểu cho React |
@@ -87,7 +109,7 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
 
 **Tài sản do nhóm tự làm trong cuộc thi:** toàn bộ mã nguồn trong `src/` và `supabase/`, 3 system prompt và 11 ca test (`prompts.json`, G1-03), thiết kế giao diện App v3, dữ liệu mẫu (tên, số tài khoản, số tiền đều là ví dụ).
 
-**Hình ảnh:** linh vật Người Bảo Hộ (`public/mascot-*.webp`, `public/chibi-*.webp`, `favicon.png`, cái khiên `public/shield.webp` cắt từ ảnh chibi) do nhóm tạo bằng công cụ AI tạo ảnh, rồi tách nền, cắt và nén lại cho app. Ảnh chân dung Mẹ, Lan và người nhận tin (`public/faces/*.webp`) là ảnh minh họa nhóm tạo bằng công cụ AI tạo ảnh, không phải người có thật; đã bỏ các ảnh có logo. Font Momo Trust là font mã nguồn mở (OFL-1.1) cài qua npm. Không dùng logo, linh vật hay hình minh họa gốc của MoMo.
+**Hình ảnh:** linh vật Người Bảo Hộ (`public/mascot-*.webp`, `public/chibi-*.webp`, `favicon.png`, icon app trong `public/icons/`) do nhóm tạo bằng công cụ AI tạo ảnh, rồi tách nền, cắt và nén lại cho app. Bộ chó vàng thay bộ cũ ngày 13/12. Ảnh chân dung Mẹ, Lan và người nhận tin (`public/faces/*.webp`) là ảnh minh họa nhóm tạo bằng công cụ AI tạo ảnh, không phải người có thật; đã bỏ các ảnh có logo. Font Be Vietnam Pro là font mã nguồn mở (OFL-1.1) cài qua npm. Không dùng logo, linh vật hay hình minh họa gốc của MoMo.
 
 **Công cụ AI đã dùng khi làm sản phẩm:**
 - Claude Code (Anthropic): viết code, test, deploy, soạn tài liệu.
@@ -122,11 +144,12 @@ src/
   useDemo.ts       trạng thái và toàn bộ luồng (nguồn sự thật duy nhất, đồng bộ sang máy kia theo phần thay đổi)
   MePhone.tsx      các màn máy Mẹ          LanPhone.tsx   các màn máy Lan
   ai.ts            gọi Edge Function        scenarios.ts   dữ liệu mẫu, đọc QR
+  layers.ts        7 lớp cảnh báo A–Z       habits.ts      30 ngày giao dịch mẫu, học thói quen, lời nhắn gợi ý
   Splash.tsx, QrScanner.tsx, useSpeech.ts, useRecorder.ts, speak.ts, image.ts, icons.tsx, styles.css
 supabase/functions/
   ai/core.ts       logic hàm AI (tính mức, làm sạch từ, gọi Gemini)   ai/index.ts   điểm vào
-  ai/core.test.ts  18 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
-  _shared/prompts.json   3 system prompt + 11 ca test (chép từ G1-03)
+  ai/core.test.ts  20 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
+  _shared/prompts.json   4 system prompt (thêm AI-0 học thói quen 13/12) + ca test (chép từ G1-03)
   push/core.ts     kiểm tra đầu vào, mẫu câu thông báo cố định        push/index.ts  lưu đăng ký, gửi thông báo
   push/core.test.ts  5 test (không cần mạng, không cần khóa)
 supabase/migrations/   bảng push_subs (RLS bật, chỉ hàm push đọc/ghi)
@@ -136,11 +159,12 @@ src/push.ts      bật thông báo, gửi thông báo cho máy kia
 
 ## Edge Function `ai`
 
-Một địa chỉ, 3 việc (`POST /functions/v1/ai`):
+Một địa chỉ, 4 việc (`POST /functions/v1/ai`):
 
 | task | gửi lên | trả về |
 |---|---|---|
-| `nhan_dien` (AI-1) | `giao_dich`, tùy chọn `anh` (ảnh base64) | `level`, `scenarios`, `reason`, `chu_trong_anh` |
+| `thoi_quen` (AI-0, 13/12) | `giao_dich_cu` (1–60 giao dịch: `thu`, `gio`, `nguoi_nhan`, `so_tien`, `noi_dung`) | `muc_dich` (mỗi giao dịch một nhãn, sai thì `null`), `tom_tat` |
+| `nhan_dien` (AI-1) | `giao_dich`, tùy chọn `anh` (ảnh base64), tùy chọn `thoi_quen` (tối đa 600 ký tự) | `level`, `scenarios`, `muc_dich`, `reason`, `chu_trong_anh` |
 | `hoi_lai` (AI-2) | `giao_dich`, `bo_cau_hoi`, `chi_hoi` (câu nào đã hỏi; app gửi `[2]`), `cau_tra_loi_tho` (đúng số câu đã hỏi) | `level`, `cau_tra_loi`, `so_cau_co`, `reason` |
 | `tom_tat` (AI-3) | `giao_dich`, `scenarios`, `ket_qua_ai_2` | `chuyen_gi`, `dau_hieu`, `nen_noi`, `tom_tat_2_cau` |
 

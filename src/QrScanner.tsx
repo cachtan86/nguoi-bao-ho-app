@@ -59,11 +59,11 @@ function SampleQr() {
     if (!finder && ((x * 7 + y * 13 + x * y) % 5 < 2)) cells.push([x, y])
   }
   const finder = (x: number, y: number) => (
-    <g key={`${x}-${y}`}><rect x={x} y={y} width={7} height={7} fill="#1F1A24" /><rect x={x + 1} y={y + 1} width={5} height={5} fill="#fff" /><rect x={x + 2} y={y + 2} width={3} height={3} fill="#1F1A24" /></g>
+    <g key={`${x}-${y}`}><rect x={x} y={y} width={7} height={7} fill="#231C14" /><rect x={x + 1} y={y + 1} width={5} height={5} fill="#fff" /><rect x={x + 2} y={y + 2} width={3} height={3} fill="#231C14" /></g>
   )
   return (
     <svg viewBox="-2 -2 25 25" width="100%" height="100%" aria-hidden="true" style={{ background: '#fff' }}>
-      {cells.map(([x, y]) => <rect key={`${x}.${y}`} x={x} y={y} width={1} height={1} fill="#1F1A24" />)}
+      {cells.map(([x, y]) => <rect key={`${x}.${y}`} x={x} y={y} width={1} height={1} fill="#231C14" />)}
       {finder(0, 0)}{finder(14, 0)}{finder(0, 14)}
     </svg>
   )

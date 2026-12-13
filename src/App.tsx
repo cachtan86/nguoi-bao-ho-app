@@ -106,7 +106,7 @@ function OneScreen() {
       <div className="topline">
         <div className="brandrow">
           <img src="/mascot-face.webp" alt="" className="mascot-face" width={44} height={44} />
-          <div><h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Người Bảo Hộ</h1><p style={{ fontSize: 13, color: 'var(--text-2)' }}>Concept trên MoMo, bấm thử trên cả hai máy</p></div>
+          <div><h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Người Bảo Hộ</h1><p style={{ fontSize: 13, color: 'var(--text-2)' }}>Bấm thử trên cả hai máy</p></div>
         </div>
         <button className="reset" onClick={reset}><I.Reset size={18} />Làm lại</button>
       </div>

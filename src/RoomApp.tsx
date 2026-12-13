@@ -33,7 +33,7 @@ function Qr({ text }: { text: string }) {
 export function RoomPick({ code }: { code: string }) {
   return (
     <main className="room-pick">
-      <img src="/mascot-face.webp" alt="" className="mascot-face" width={72} height={72} />
+      <img src="/mascot-banner.webp" alt="Chú chó vàng Người Bảo Hộ, bà, ông, cô con gái và con sói lừa đảo" className="mascot-banner" width={1200} height={675} />
       <h1 style={{ fontSize: 26, margin: 0 }}>Thử Người Bảo Hộ trên 2 máy</h1>
       <p className="mu" style={{ fontSize: 17 }}>Phòng <b style={{ color: 'var(--text)' }}>{code}</b>. Máy này cầm vai nào?</p>
       <a className="btn" href={roomUrl(code, 'me')} style={{ textDecoration: 'none' }}>Tôi là Mẹ (người được bảo vệ)</a>

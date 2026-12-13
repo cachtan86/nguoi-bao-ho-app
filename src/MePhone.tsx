@@ -13,6 +13,7 @@ import { prepareImage } from './image'
 import { QrScanner } from './QrScanner'
 import { txFromQr } from './scenarios'
 import { useSplash } from './Splash'
+import { SMALL_MAX, SMALL_PER_DAY, clockOf, habitLine, noteSuggestions } from './habits'
 
 export const COMMITMENT = '“Ai bảo giữ bí mật mà chuyển tiền, đó là lừa đảo. Mẹ sẽ gọi Lan.”'
 // What Lan pushes onto the hold screen when the scammer keeps Mẹ on the line and a call cannot get through.
@@ -74,15 +75,15 @@ function Ai1Card({ s, d, onRetry }: { s: State; d: Derived; onRetry: () => void 
       <span style={{ fontSize: 18, fontWeight: 600, color: 'var(--guardian)' }}>Trợ lý đang đọc lời nhắn…</span></div>
   )
   if (s.ai1.st === 'error') return (
-    <div style={{ ...box, background: '#fff', border: '1px dashed #D9CCD5' }} aria-live="polite">
-      <span style={{ fontSize: 17, color: 'var(--text-2)' }}>{s.ai1.err} Giao dịch vẫn theo nhãn của MoMo.</span>
+    <div style={{ ...box, background: '#fff', border: '1px dashed #D9CDB8' }} aria-live="polite">
+      <span style={{ fontSize: 17, color: 'var(--text-2)' }}>{s.ai1.err} Giao dịch vẫn theo cảnh báo của ngân hàng.</span>
       <button className="seg" style={{ alignSelf: 'flex-start' }} onClick={onRetry}>Thử lại</button></div>
   )
   if (s.ai1.st !== 'done') return null
   const r = s.ai1.r!
   const ruleOnly = r.level === 'Xanh' && d.cleanTrig
   const st = d.holdNow ? LEVEL_STYLE.Do : ruleOnly ? LEVEL_STYLE.Vang : LEVEL_STYLE[r.level]
-  const reason = ruleOnly ? d.x(d.newBig ? 'Lần đầu chuyển cho người này, số tiền lớn.' : 'Giao dịch này khác thói quen của Mẹ.') : r.reason
+  const reason = ruleOnly ? d.layerReason || d.x('Giao dịch này khác thói quen của Mẹ.') : r.reason
   return (
     <div style={{ ...box, background: st.bg, border: `1.5px solid ${st.border}` }} aria-live="polite">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -100,9 +101,9 @@ const fitNote = (el: HTMLTextAreaElement | null) => {
   el.style.height = `${el.scrollHeight}px`
 }
 
-// The guardian's own shield (cut from the chibi artwork) in place of a generic shield icon.
+// 13/12: the guard dog at Mẹ's door (brand "Vàng Giữ Nhà") in place of the old shield artwork.
 const ShieldImg = ({ size }: { size: number }) => (
-  <img src="/shield.webp" alt="" width={Math.round(size * 0.76)} height={size} style={{ height: size, width: 'auto', flex: 'none', filter: 'drop-shadow(0 3px 6px rgba(236,47,150,.25))' }} />
+  <img src="/chibi-dung.webp" alt="" width={Math.round(size * 0.62)} height={size} style={{ height: size, width: 'auto', flex: 'none' }} />
 )
 
 const GuardianNote = ({ text }: { text: string }) => (
@@ -110,6 +111,30 @@ const GuardianNote = ({ text }: { text: string }) => (
 )
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1)
+
+// 13/12: suggested notes under "Lời nhắn": what Mẹ usually writes to this person, then everyday notes for the hour.
+function NoteChips({ s, acc, note, onPick }: { s: State; acc: string; note: string; onPick: (t: string) => void }) {
+  if (s.demo) return null
+  const list = noteSuggestions(s.habit.list, acc, s.clock ?? clockOf()).filter((t) => t !== note.trim())
+  if (!list.length) return null
+  return (
+    <div className="note-chips" role="group" aria-label="Lời nhắn gợi ý">
+      {list.map((t) => <button key={t} type="button" className="note-chip" onClick={() => onPick(t)}>{t}</button>)}
+    </div>
+  )
+}
+
+// The warning layers that lit up for this transfer (A, the scam scenarios, shows on the assistant's card instead).
+function LayerList({ d }: { d: Derived }) {
+  return (<>
+    {d.ruleLit.map((l) => (
+      <div key={l.id} className="layer-row">
+        <span className={`layer-id${l.id === 'D' ? ' red' : ''}`} aria-hidden="true">{l.id}</span>
+        <span><b>{l.name}:</b> {d.x(l.detail)}</span>
+      </div>
+    ))}
+  </>)
+}
 
 export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; rec: Recorder }) {
   const x = d.x
@@ -327,7 +352,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             {!s.backup && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
                 <button className="add-circle" style={{ width: 72, height: 72 }} aria-label="Thêm người nhận" onClick={a.toBackup}><I.Plus size={30} /></button>
-                <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--brand)' }}>Thêm</span></div>
+                <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--brand-deep)' }}>Thêm</span></div>
             )}
           </div>
         </div>
@@ -374,12 +399,23 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <span className="mu" style={{ fontSize: 16, flex: 'none' }}>Gợi ý</span>
             {LIMITS.map((v) => {
               const on = d.limitShown === v
-              return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 44, borderRadius: 999, fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CCD5'}` }}>{v} triệu</button>
+              return <button key={v} aria-pressed={on} onClick={() => a.pickLimit(v)} style={{ flex: 1, minHeight: 44, borderRadius: 999, fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', background: on ? 'var(--brand-soft)' : '#fff', color: on ? 'var(--brand-deep)' : 'var(--text)', border: `1.5px solid ${on ? 'var(--brand)' : '#D9CDB8'}` }}>{v} triệu</button>
             })}
           </div>
         </div>
         <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{d.tu ? 'Nhắc khi chuyển lần đầu' : x('Báo Lan lần đầu')}</span><Switch on={s.first} label={d.tu ? 'Nhắc khi chuyển cho người lần đầu' : 'Báo Lan khi chuyển cho người lần đầu'} onClick={a.flipFirst} /></div>
         {!d.tu && <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{x('Giữ lại chờ Lan')}</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>}
+        <div className="card habit-card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="t2" style={{ fontSize: 19 }}>{x('Trợ lý đã học thói quen của Mẹ')}</span>
+            <span className="tag nb">{s.habit.loading ? 'Đang học…' : s.habit.by === 'ai' ? 'AI học từ 30 ngày' : 'Theo từ khóa'}</span>
+          </div>
+          <p style={{ fontSize: 18, lineHeight: 1.45 }}>{x(s.habit.by === 'ai' ? s.habit.summary : `Trợ lý thấy ${s.habit.list.length} lịch chuyển tiền lặp lại trong 30 ngày qua của Mẹ.`)}</p>
+          <ul className="habit-list">
+            {s.habit.list.map((h) => <li key={h.acc + h.purpose}>{habitLine(h)}</li>)}
+          </ul>
+          <p className="mu" style={{ fontSize: 16 }}>{x(`Ngoài các lịch trên, Mẹ vẫn chuyển thoải mái tối đa ${SMALL_PER_DAY} lần mỗi ngày, mỗi lần dưới ${shortVnd(SMALL_MAX)}. Quá mức đó, Trợ lý sẽ hỏi lại.`)}</p>
+        </div>
         <ChibiFill pose="dung" />
         {/* During setup this leads on to the recording; opened later from the home screen it just closes. */}
         {s.con === 'waiting'
@@ -396,7 +432,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         {rec.status !== 'done' ? (<>
           <button aria-label={rec.status === 'recording' ? 'Dừng ghi' : 'Ghi âm'} onClick={rec.status === 'recording' ? rec.stop : rec.start}
             className={`big${rec.status === 'recording' ? ' recording' : ''}`}
-            style={{ width: 120, height: 120, border: 0, background: 'var(--brand)', color: '#fff', boxShadow: '0 0 0 14px var(--brand-soft)' }}>
+            style={{ width: 120, height: 120, border: 0, background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 0 0 14px var(--brand-soft)' }}>
             {rec.status === 'recording' ? <I.Stop size={44} /> : <I.Mic size={44} />}</button>
           <p className="mu">{rec.status === 'recording' ? `Đang ghi 0:${String(rec.seconds).padStart(2, '0')}, bấm để dừng` : 'Bấm để ghi'}</p>
           {rec.error && <p className="err">{x(rec.error)}</p>}
@@ -426,8 +462,8 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             </div>
           )}
           <div className="sp" />
-          <button className="tile big-tile" disabled={s.locked} onClick={() => splash.open({ title: 'Chuyển tiền', sub: x('Mẹ nhớ xem kỹ người nhận nha'), icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: '#fff' }}><I.Send size={44} /></span> }, a.toQr)}>
-            <span className="ic" style={{ background: 'var(--brand)', color: '#fff' }}><I.Send size={32} /></span>
+          <button className="tile big-tile" disabled={s.locked} onClick={() => splash.open({ title: 'Chuyển tiền', sub: x('Mẹ nhớ xem kỹ người nhận nha'), icon: <span className="ic" style={{ width: 84, height: 84, borderRadius: 24, background: 'var(--brand)', color: 'var(--on-brand)' }}><I.Send size={44} /></span> }, a.toQr)}>
+            <span className="ic" style={{ background: 'var(--brand)', color: 'var(--on-brand)' }}><I.Send size={32} /></span>
             <span>Chuyển tiền<br /><span className="tile-sub">{s.locked ? 'Đang tạm khóa' : 'Quét mã QR để chuyển'}</span></span></button>
           <button className="tile big-tile" onClick={() => splash.open({ title: 'Hỏi Trợ lý', sub: x('Tin lạ, link lạ, Mẹ gửi con xem nha'), icon: <img src="/mascot-face.webp" alt="" width={84} height={84} className="mascot-face" style={{ width: 84, height: 84 }} /> }, a.toAsk)}><img src="/mascot-face.webp" alt="" className="mascot-face" width={64} height={64} />
             <span>Hỏi Trợ lý<br /><span className="tile-sub">Tin lạ? Gửi con xem nha</span></span></button>
@@ -449,7 +485,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <QrScanner onText={onQrText} demoScanning={s.qrScanning} />
           <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>Không có mã QR?</p>
           <button className="tile" style={{ minHeight: 68, fontSize: 19 }} disabled={!!s.demo} onClick={a.toManual}>
-            <span className="ic" style={{ width: 46, height: 46, background: 'var(--brand-bg)', color: 'var(--brand)' }}><I.Send size={22} /></span>
+            <span className="ic" style={{ width: 46, height: 46, background: 'var(--brand-bg)', color: 'var(--brand-deep)' }}><I.Send size={22} /></span>
             <span>Nhập số tài khoản<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Ngân hàng, số tài khoản, số tiền</span></span></button>
           <button className="tile" style={{ minHeight: 68, fontSize: 19 }} disabled={!!s.demo} onClick={a.toPaste}>
             <span className="ic" style={{ width: 46, height: 46, background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Copy size={22} /></span>
@@ -466,20 +502,20 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       </>)
 
     case 'transfer': {
-      // Step 1: the transfer itself. MoMo's own label sits under the message; Người Bảo Hộ speaks on the next step.
+      // Step 1: the transfer itself. The bank's risk label sits under the message; Người Bảo Hộ speaks on the next step.
       const momo = d.isFlag ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--yellow-bg)', border: '1.5px solid var(--yellow)', borderRadius: 18, padding: '14px 16px' }}>
-          <span className="tag mm" style={{ alignSelf: 'flex-start' }}>MoMo</span>
+          <span className="tag mm" style={{ alignSelf: 'flex-start' }}>Ngân hàng</span>
           <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--yellow-text)' }}>Tài khoản có dấu hiệu rủi ro</span>
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid var(--border)', borderRadius: 14, padding: '10px 14px' }}>
-          <span className="tag mm">MoMo</span><span style={{ fontSize: 17, color: 'var(--text-2)' }}>Chưa thấy rủi ro ở người nhận</span></div>
+          <span className="tag mm">Ngân hàng</span><span style={{ fontSize: 17, color: 'var(--text-2)' }}>Chưa thấy rủi ro ở người nhận</span></div>
       )
       return (<>
         <BackBar title="Chuyển tiền" onBack={a.backFromTransfer} />
         <div className="scr">
-          <div className="card row"><Avatar ch={d.rcpInit} size={52} font={20} bg="#F0E9EE" color="var(--text)" /><div><p className="t2" style={{ fontSize: 19 }}>{d.rcpName}</p><p className="mu" style={{ fontSize: 17 }}>{d.typed && s.tx.bank ? `${d.rcpAcc}, ${s.tx.bank}` : d.rcpAcc}</p></div></div>
+          <div className="card row"><Avatar ch={d.rcpInit} size={52} font={20} bg="#F3ECDD" color="var(--text)" /><div><p className="t2" style={{ fontSize: 19 }}>{d.rcpName}</p><p className="mu" style={{ fontSize: 17 }}>{d.typed && s.tx.bank ? `${d.rcpAcc}, ${s.tx.bank}` : d.rcpAcc}</p></div></div>
           {s.tx.amountInQr === false ? (
             <div className="card">
               <label htmlFor="amount" className="mu" style={{ fontSize: 17 }}>{x('Mẹ nhập số tiền')}</label>
@@ -495,7 +531,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <p className="mu" style={{ fontSize: 17 }}>Số tiền</p><p style={{ fontSize: 32, fontWeight: 700 }}>{d.amt}</p>
               {s.tx.gd.so_tien ? <span className="amount-words">{vndWords(s.tx.gd.so_tien)}</span> : null}
               {d.typed
-                ? <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--text-2)', background: '#F0E9EE', borderRadius: 999, padding: '4px 10px' }}>{x('Mẹ tự nhập')}</span>
+                ? <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--text-2)', background: '#F3ECDD', borderRadius: 999, padding: '4px 10px' }}>{x('Mẹ tự nhập')}</span>
                 : <span style={{ alignSelf: 'flex-start', fontSize: 16, fontWeight: 600, color: 'var(--yellow-text)', background: 'var(--yellow-bg)', borderRadius: 999, padding: '4px 10px' }}>Số tiền có sẵn trong mã QR</span>}
             </div>
           )}
@@ -505,8 +541,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               ref={fitNote} placeholder={x('Mẹ ghi lời nhắn ở đây')} value={d.note}
               onChange={(e) => { a.setNote(e.target.value.replace(/\s*\n\s*/g, ' ')); fitNote(e.target) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
+            <NoteChips s={s} acc={s.tx.acc} note={d.note} onPick={a.setNote} />
           </div>
-          {s.remote && <div className="remote-warn" role="alert"><span className="tag mm">MoMo</span><span>Máy đang bị điều khiển từ xa</span></div>}
+          {s.remote && <div className="remote-warn" role="alert"><span className="tag nb">Người Bảo Hộ</span><span>Máy đang bị điều khiển từ xa</span></div>}
           {momo}
           {/* The assistant could not be reached: say so here, so Mẹ can retry before going on. */}
           {s.ai1.st === 'error' && <Ai1Card s={s} d={d} onRetry={a.retryAi1} />}
@@ -532,12 +569,14 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <p style={{ fontSize: 17, fontWeight: 600, overflowWrap: 'anywhere' }}>cho {d.rcpName}</p>
             </div>
           </div>
-          {(d.firstOn || d.overOn || s.remote) && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--guardian-soft)', border: '1.5px solid var(--guardian)', borderRadius: 18, padding: '14px 16px' }}>
-              <span className="tag nb" style={{ alignSelf: 'flex-start' }}>Người Bảo Hộ</span>
-              {s.remote && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--red-text)' }}>Máy đang bị điều khiển từ xa</span>}
-              {d.firstOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>Lần đầu chuyển cho người này</span>}
-              {d.overOn && <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--guardian)' }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
+          {(d.ruleLit.length > 0 || d.overOn) && (
+            <div className="layer-box">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="tag nb">Người Bảo Hộ</span>
+                <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>{d.lit.length} lớp cảnh báo · {d.clockText}</span>
+              </div>
+              <LayerList d={d} />
+              {d.overOn && <span style={{ fontSize: 18, fontWeight: 600 }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
             </div>
           )}
           <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
@@ -590,7 +629,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
 
     case 'ack':
       return (<div className="scr ctr" style={{ paddingTop: 96 }}>
-        <div className="big" style={{ background: '#F0E9EE', color: 'var(--text-2)' }}><I.Check size={46} /></div>
+        <div className="big" style={{ background: '#F3ECDD', color: 'var(--text-2)' }}><I.Check size={46} /></div>
         <p className="t1">Đã ghi nhận</p><p className="mu">Giao dịch đi tiếp.</p>
         {s.t[0] && <div style={{ marginTop: 8 }}><GuardianNote text={d.notifyText} /></div>}
         <ChibiFill pose="bay" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
@@ -669,10 +708,10 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               value={fmtAcc(m.acc)} onChange={(e) => a.setManual({ acc: e.target.value })} />
             {m.acc.length >= 6 && (
               <div className="rcp-row" aria-live="polite">
-                <Avatar ch={shownName[0]} size={44} font={18} bg="#F0E9EE" color="var(--text)" />
+                <Avatar ch={shownName[0]} size={44} font={18} bg="#F3ECDD" color="var(--text)" />
                 <div style={{ minWidth: 0 }}>
                   <p className="t2" style={{ fontSize: 18 }}>{shownName}</p>
-                  {hit?.flag ? <span className="rcp-tag warn"><span className="tag mm">MoMo</span>Tài khoản rủi ro</span>
+                  {hit?.flag ? <span className="rcp-tag warn"><span className="tag mm">Ngân hàng</span>Tài khoản rủi ro</span>
                     : hit?.known ? <span className="rcp-tag ok">{x('Người quen của Mẹ')}</span>
                     : <span className="rcp-tag">{hit || m.name ? 'Người nhận lần đầu' : 'Chưa tra được tên'}</span>}
                 </div>
@@ -694,6 +733,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               ref={fitNote} placeholder={x('Mẹ ghi lời nhắn ở đây')} value={m.note}
               onChange={(e) => { a.setManual({ note: e.target.value.replace(/\s*\n\s*/g, ' ') }); fitNote(e.target) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
+            <NoteChips s={s} acc={m.acc} note={m.note} onPick={(note) => a.setManual({ note })} />
           </div>
           <div className="sp" />
           <div className="actions">
@@ -710,7 +750,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <label htmlFor="paste" className="t2">{x('Mẹ dán tin nhắn có số tài khoản vào đây')}</label>
           <textarea id="paste" value={s.paste} onChange={(e) => a.setPaste(e.target.value)} rows={6} maxLength={1000} disabled={!!s.demo}
             placeholder="Ví dụ: Chuyển 45.000.000đ vào STK 0123456789, nội dung …"
-            style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CCD5', font: 'inherit', resize: 'vertical' }} />
+            style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CDB8', font: 'inherit', resize: 'vertical' }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, color: 'var(--text-2)' }}>Bản thử:</span>
             <button className="seg" onClick={() => a.setPaste(PASTE_SAMPLE)} disabled={!!s.demo}>Dùng tin mẫu</button>
@@ -735,7 +775,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <GuardianNote text="Đang giữ tiền lại" />
         <p className="t1" style={{ fontSize: 26 }}>{x(HOLD_TITLE)}</p>
         <p className="mu">{d.holdText} {x(HOLD_END)}</p>
-        {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài MoMo…' : 'Gọi tổng đài MoMo'}</button>}
+        {s.noAns && <button className="btn o" onClick={a.callHotline} style={{ minHeight: 52, fontSize: 19 }}>{s.hotline ? 'Đang nối tổng đài ngân hàng…' : 'Gọi tổng đài ngân hàng'}</button>}
         <div className="sp" />
         <CallAction phone={s.lanPhone} onSim={a.callLan} onReal={a.afterRealCall} className="btn g"><I.Phone size={22} />{x('Gọi Lan')}</CallAction>
         <button className="btn rr" onClick={a.meCancel}>Hủy chuyển</button>
@@ -750,7 +790,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={onPickImage} />
           <button className="tile" onClick={() => fileInput.current?.click()}><span className="ic" style={{ background: 'var(--guardian-soft)', color: 'var(--guardian)' }}><I.Camera size={26} /></span>
             <span>Ảnh chụp<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Chọn ảnh chụp tin nhắn lạ</span></span></button>
-          <button className="tile" onClick={a.toAskLink}><span className="ic" style={{ background: 'var(--brand-bg)', color: 'var(--brand)' }}><I.LinkIc size={26} /></span>
+          <button className="tile" onClick={a.toAskLink}><span className="ic" style={{ background: 'var(--brand-bg)', color: 'var(--brand-deep)' }}><I.LinkIc size={26} /></span>
             <span>Đường link<br /><span style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-2)' }}>Dán link hoặc tin nhắn lạ</span></span></button>
           <button className="tile" disabled={!canListen}
             onClick={() => (speech.listening ? speech.cancel() : speech.listen((t) => a.ask({ kind: 'noi', text: t })))}>
@@ -763,7 +803,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <button className="seg" onClick={() => a.ask({ kind: 'linkMau' })}>Dùng link mẫu</button>
           </div>
           <p style={{ fontSize: 15, lineHeight: 1.45, color: 'var(--text-2)' }}>{x('Con sẽ đọc ảnh, chữ Mẹ gửi. Mẹ đừng gửi mật khẩu, mã OTP nha.')}</p>
-          <ChibiFill pose="bay" />
+          <ChibiFill pose="ong" />
         </div>
       </>)
 
@@ -774,7 +814,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
           <label htmlFor="ask-link" className="t2">{x('Mẹ dán đường link hoặc tin nhắn lạ vào đây')}</label>
           <textarea id="ask-link" value={linkText} onChange={(e) => setLinkText(e.target.value)} rows={6} maxLength={2000}
             placeholder="Ví dụ: https://… hoặc nội dung tin nhắn"
-            style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CCD5', font: 'inherit', resize: 'vertical' }} />
+            style={{ width: '100%', fontSize: 19, lineHeight: 1.45, padding: 14, borderRadius: 16, border: '1.5px solid #D9CDB8', font: 'inherit', resize: 'vertical' }} />
           {s.askAi.st === 'error' && <p className="err">{x(`${s.askAi.err} Mẹ thử lại nhé.`)}</p>}
           <ChibiFill pose="dung" />
           <button className="btn" disabled={!linkText.trim()} onClick={() => a.ask({ kind: 'link', text: linkText.trim() })}>Gửi cho Trợ lý</button>
@@ -831,7 +871,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'incoming':
       return (<div className="dark">
         <Face who={s.guardian} size={120} ring />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>{x('đang gọi Mẹ…')}</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#E8DFCF' }}>{x('đang gọi Mẹ…')}</p>
         <div className="sp" />
         <div style={{ display: 'flex', gap: 72 }}>
           <CallBtn label="Từ chối" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
@@ -842,7 +882,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
     case 'callOut':
       return (<div className="dark">
         <Face who={s.guardian} size={120} ring />
-        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#E2D9E0' }}>Đang gọi…</p>
+        <p style={{ marginTop: 20, fontSize: 30, fontWeight: 700 }}>{x('Lan')}</p><p style={{ fontSize: 19, color: '#E8DFCF' }}>Đang gọi…</p>
         <div className="sp" />
         <CallBtn label="Hủy cuộc gọi" bg="var(--red)" onClick={a.restoreCall}><I.Close size={30} /></CallBtn>
       </div>)
@@ -870,7 +910,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         <Face who={s.guardian} size={104} />
         <p className="t1">{x(adv.title)}</p><p className="mu">{x(adv.text)}</p>
         <ChibiFill pose="bay" />
-        <button className="btn" onClick={a.advPrimary} style={{ background: adv.bg }}>{adv.pLabel}</button>
+        <button className="btn" onClick={a.advPrimary} style={{ background: adv.bg, color: adv.bg === 'var(--brand)' ? 'var(--on-brand)' : '#fff' }}>{adv.pLabel}</button>
         {adv.sLabel && <button className="btn t" onClick={a.advSecondary}>{x(adv.sLabel)}</button>}
       </div>)
     }
@@ -880,7 +920,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
       return (<div className="scr ctr" style={{ paddingTop: 96 }}>
         {s.res === 'sentWarn'
           ? <div className="big" style={{ background: res.bg, color: res.color }}><I.Check size={48} /></div>
-          : <ChibiHero pose="bay" />}
+          : <ChibiHero pose={s.res === 'canceled' || s.res === 'deleted' || !s.res || s.res === 'none' ? 'nam' : 'bay'} />}
         <p className="t1">{x(res.title)}</p><p className="mu">{x(res.text)}</p>
         <div className="sp" /><button className="btn" onClick={a.resultHome}>Về trang chính</button>
       </div>)

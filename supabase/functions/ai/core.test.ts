@@ -219,3 +219,36 @@ Deno.test('new scenarios (30/11): link_gia needs a real link; gia_nguoi_than cou
   assertEquals(levelAI1(['gia_nguoi_than', 'giu_bi_mat'], null), 'Do')
   assertEquals(levelAI1(['link_gia', 'bogus'], null), 'Vang')
 })
+
+Deno.test('nhan_dien (13/12): muc_dich kept only when valid, thoi_quen passed to the model and length-checked', async () => {
+  const g = fakeGemini([{ level: 'Xanh', scenarios: [], muc_dich: 'hieu_hy', reason: 'Mừng cưới cháu, đúng nếp quen.' }, { level: 'Xanh', scenarios: [], muc_dich: 'bogus', reason: 'Ổn.' }])
+  const tq = 'Thói quen: đi chợ mỗi sáng. Lần này: 19:30 thứ Bảy.'
+  const res = await handle(post({ task: 'nhan_dien', giao_dich: { ...GD, momo_flag_vao: null, noi_dung: 'mung cuoi chau Mai' }, thoi_quen: tq }), env, g.f)
+  const data = await res.json()
+  assertEquals(data.muc_dich, 'hieu_hy')
+  assertEquals(data.level, 'Xanh')
+  assertMatch(JSON.stringify(g.calls[0].body), /đi chợ mỗi sáng/)
+  const res2 = await handle(post({ task: 'nhan_dien', giao_dich: { ...GD, momo_flag_vao: null } }), env, g.f)
+  assertEquals((await res2.json()).muc_dich, null)
+  const long = await handle(post({ task: 'nhan_dien', giao_dich: GD, thoi_quen: 'x'.repeat(601) }), env, fakeGemini([]).f)
+  assertEquals(long.status, 400)
+})
+
+Deno.test('thoi_quen (13/12): one purpose per past transfer, bad labels become null, input checked', async () => {
+  const rows = [
+    { thu: 2, gio: '6:40', nguoi_nhan: 'TRAN THI HANH', so_tien: 150000, noi_dung: 'tiền rau' },
+    { thu: 5, gio: '8:20', nguoi_nhan: 'NHA THUOC MINH CHAU', so_tien: 240000, noi_dung: 'tiền thuốc huyết áp' },
+  ]
+  const g = fakeGemini([{ muc_dich: ['cho', 'nonsense'], tom_tat: 'Mế hay đi chợ mỗi sáng và mua thuốc thứ Sáu.' }])
+  const res = await handle(post({ task: 'thoi_quen', giao_dich_cu: rows, xung_ho: 'Mẹ' }), env, g.f)
+  const data = await res.json()
+  assertEquals(res.status, 200)
+  assertEquals(data.muc_dich, ['cho', null])
+  assertEquals(data.tom_tat, 'Mẹ hay đi chợ mỗi sáng và mua thuốc thứ Sáu.')
+  const short = await handle(post({ task: 'thoi_quen', giao_dich_cu: rows }), env, fakeGemini([{ muc_dich: ['cho'], tom_tat: '' }]).f)
+  assertEquals(short.status, 502)
+  const badTime = await handle(post({ task: 'thoi_quen', giao_dich_cu: [{ ...rows[0], gio: '25:00' }] }), env, fakeGemini([]).f)
+  assertEquals(badTime.status, 400)
+  const tooMany = await handle(post({ task: 'thoi_quen', giao_dich_cu: Array(61).fill(rows[0]) }), env, fakeGemini([]).f)
+  assertEquals(tooMany.status, 400)
+})
