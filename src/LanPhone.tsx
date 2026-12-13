@@ -38,6 +38,36 @@ function Rows({ d }: { d: Derived }) {
   )
 }
 
+// Today's alerts as one line; Lan taps it to see each one (Huy 13/12).
+function HistoryCard({ items }: { items: Derived['lanHistory'] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="card" style={{ gap: 0, padding: 0 }}>
+      <button className="hist-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="hist-dot" style={{ background: items.some((h) => h.level === 'strong') ? 'var(--red)' : 'var(--yellow)' }} aria-hidden="true" />
+        <span style={{ flex: 1, textAlign: 'left' }}>Hôm nay có {items.length} cảnh báo</span>
+        <span style={{ display: 'inline-flex', transform: open ? 'rotate(-90deg)' : 'rotate(90deg)' }}><I.Chevron size={20} /></span>
+      </button>
+      {open && (
+        <div style={{ padding: '0 16px 10px' }}>
+          {items.map((h) => (
+            <div key={h.id} className="hist-row">
+              <span className="hist-dot" style={{ background: h.level === 'strong' ? 'var(--red)' : 'var(--yellow)' }} aria-hidden="true" />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                  <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35, flex: 1, minWidth: 0 }}>{h.title}</p>
+                  <span className="mu" style={{ fontSize: 14, flex: 'none' }}>{h.time}</span>
+                </div>
+                {h.outcome && <p className="mu" style={{ fontSize: 15 }}>{h.outcome}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Short alert first; the full rows only when Lan asks for them.
 function Brief({ d }: { s: State; d: Derived }) {
   const [open, setOpen] = useState(false)
@@ -200,21 +230,7 @@ export function LanPhone({ s, d, a }: { s: State; d: Derived; a: Actions }) {
               <p className="mu">Chưa có cảnh báo nào</p>
             </div>
           ) : (
-            <div className="card" style={{ gap: 0, padding: '14px 16px' }}>
-              <p className="t2" style={{ fontSize: 19, marginBottom: 6 }}>Hôm nay có {d.lanHistory.length} cảnh báo</p>
-              {d.lanHistory.map((h) => (
-                <div key={h.id} className="hist-row">
-                  <span className="hist-dot" style={{ background: h.level === 'strong' ? 'var(--red)' : 'var(--yellow)' }} aria-hidden="true" />
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.35, flex: 1, minWidth: 0 }}>{h.title}</p>
-                      <span className="mu" style={{ fontSize: 14, flex: 'none' }}>{h.time}</span>
-                    </div>
-                    {h.outcome && <p className="mu" style={{ fontSize: 15 }}>{h.outcome}</p>}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <HistoryCard items={d.lanHistory} />
           )}
           <div className="card row"><Avatar size={52} font={20} /><div style={{ flex: 1 }}><p className="t2">Mẹ</p><p className="mu" style={{ fontSize: 17 }}>{(s.mePhone ? `${fmtPhone(s.mePhone)}, ` : '') + (tu ? 'Mẹ tự quyết' : 'Người Bảo Hộ đang bật')}</p></div>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--green)' }} aria-label="Đang bật" /></div>

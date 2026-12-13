@@ -250,16 +250,14 @@ a{color:var(--brand-deep)}a:hover{color:var(--text)}
 .hist-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
 .hist-row+.hist-row{border-top:1px solid var(--border)}
 .hist-dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}
+.hist-head{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:12px 16px;background:none;border:0;font:inherit;font-size:19px;font-weight:700;color:var(--text);cursor:pointer;border-radius:inherit}
+.hist-head .hist-dot{margin-top:0}
+.hist-head:focus-visible{outline:3px solid var(--focus-ring);outline-offset:-3px}
 /* 13/12: warning layers, note suggestions, learned habits */
 .note-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .note-chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface-raised);color:var(--text);font:inherit;font-size:17px;font-weight:600;cursor:pointer}
 .note-chip:hover{border-color:var(--brand)}
 .note-chip:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 .layer-box{display:flex;flex-direction:column;gap:10px;background:var(--guardian-soft);border:1.5px solid var(--guardian);border-radius:16px;padding:14px 16px}
-.layer-row{display:flex;align-items:flex-start;gap:10px;font-size:18px;line-height:1.4}
-.layer-id{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--brand);color:var(--on-brand);font-weight:800;font-size:16px}
-.layer-id.red{background:var(--red);color:#fff}
 .layer-pill{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border);color:var(--text-2);background:var(--surface-raised);white-space:nowrap}
 .layer-pill.on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
-.habit-card{gap:10px}
-.habit-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:16px;line-height:1.4;color:var(--text-2)}

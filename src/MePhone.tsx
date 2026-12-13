@@ -13,7 +13,7 @@ import { prepareImage } from './image'
 import { QrScanner } from './QrScanner'
 import { txFromQr } from './scenarios'
 import { useSplash } from './Splash'
-import { SMALL_MAX, SMALL_PER_DAY, clockOf, habitLine, noteSuggestions } from './habits'
+import { clockOf, noteSuggestions } from './habits'
 
 export const COMMITMENT = '“Ai bảo giữ bí mật mà chuyển tiền, đó là lừa đảo. Mẹ sẽ gọi Lan.”'
 // What Lan pushes onto the hold screen when the scammer keeps Mẹ on the line and a call cannot get through.
@@ -122,18 +122,6 @@ function NoteChips({ s, acc, note, onPick }: { s: State; acc: string; note: stri
       {list.map((t) => <button key={t} type="button" className="note-chip" onClick={() => onPick(t)}>{t}</button>)}
     </div>
   )
-}
-
-// The warning layers that lit up for this transfer (A, the scam scenarios, shows on the assistant's card instead).
-function LayerList({ d }: { d: Derived }) {
-  return (<>
-    {d.ruleLit.map((l) => (
-      <div key={l.id} className="layer-row">
-        <span className={`layer-id${l.id === 'D' ? ' red' : ''}`} aria-hidden="true">{l.id}</span>
-        <span><b>{l.name}:</b> {d.x(l.detail)}</span>
-      </div>
-    ))}
-  </>)
 }
 
 export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; rec: Recorder }) {
@@ -405,17 +393,6 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
         </div>
         <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{d.tu ? 'Nhắc khi chuyển lần đầu' : x('Báo Lan lần đầu')}</span><Switch on={s.first} label={d.tu ? 'Nhắc khi chuyển cho người lần đầu' : 'Báo Lan khi chuyển cho người lần đầu'} onClick={a.flipFirst} /></div>
         {!d.tu && <div className="card row" style={{ gap: 12, padding: '14px 16px' }}><span style={{ flex: 1, fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap' }}>{x('Giữ lại chờ Lan')}</span><Switch on={s.hold} label="Giữ tiền lại chờ Lan khi có dấu hiệu lừa đảo" onClick={a.flipHold} /></div>}
-        <div className="card habit-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span className="t2" style={{ fontSize: 19 }}>{x('Trợ lý đã học thói quen của Mẹ')}</span>
-            <span className="tag nb">{s.habit.loading ? 'Đang học…' : s.habit.by === 'ai' ? 'AI học từ 30 ngày' : 'Theo từ khóa'}</span>
-          </div>
-          <p style={{ fontSize: 18, lineHeight: 1.45 }}>{x(s.habit.by === 'ai' ? s.habit.summary : `Trợ lý thấy ${s.habit.list.length} lịch chuyển tiền lặp lại trong 30 ngày qua của Mẹ.`)}</p>
-          <ul className="habit-list">
-            {s.habit.list.map((h) => <li key={h.acc + h.purpose}>{habitLine(h)}</li>)}
-          </ul>
-          <p className="mu" style={{ fontSize: 16 }}>{x(`Ngoài các lịch trên, Mẹ vẫn chuyển thoải mái tối đa ${SMALL_PER_DAY} lần mỗi ngày, mỗi lần dưới ${shortVnd(SMALL_MAX)}. Quá mức đó, Trợ lý sẽ hỏi lại.`)}</p>
-        </div>
         <ChibiFill pose="dung" />
         {/* During setup this leads on to the recording; opened later from the home screen it just closes. */}
         {s.con === 'waiting'
@@ -569,14 +546,10 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
               <p style={{ fontSize: 17, fontWeight: 600, overflowWrap: 'anywhere' }}>cho {d.rcpName}</p>
             </div>
           </div>
-          {(d.ruleLit.length > 0 || d.overOn) && (
+          {/* Layers stay internal (Huy 13/12): Mẹ only sees the assistant's one-line reason, plus her own limit. */}
+          {d.overOn && (
             <div className="layer-box">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span className="tag nb">Người Bảo Hộ</span>
-                <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>{d.lit.length} lớp cảnh báo · {d.clockText}</span>
-              </div>
-              <LayerList d={d} />
-              {d.overOn && <span style={{ fontSize: 18, fontWeight: 600 }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>}
+              <span style={{ fontSize: 18, fontWeight: 600 }}>{x(`Hôm nay đã chuyển 9,8 triệu, vượt mức Mẹ đặt ${shortVnd(Math.round(s.limit * 1_000_000))}`)}</span>
             </div>
           )}
           <Ai1Card s={s} d={d} onRetry={a.retryAi1} />
