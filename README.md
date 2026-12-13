@@ -178,6 +178,41 @@ Test (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test
 
 Thử với Gemini thật: chép `supabase/functions/.env.example` thành `supabase/functions/.env`, điền khóa, rồi trong `supabase/functions/ai` chạy `deno run --allow-net --allow-env --env-file=../.env smoke.ts`
 
+## Thử nghiệm PhoBERT (13/12, chỉ chạy trên máy, chưa gắn vào app)
+
+Câu hỏi của Huy: AI-1 hiện nhận diện lời nhắn bằng cách nào, có “train” không? Hiện tại là **zero-shot**: Gemini đọc định nghĩa 7 kịch bản trong prompt, code kiểm lại bằng chứng (`keepEvidenced`) và tính mức. Không có bước huấn luyện nào. Thư mục `ml/` thử hướng ngược lại: fine-tune một mô hình tiếng Việt nhỏ chạy được không cần Gemini.
+
+- **Mô hình:** `vinai/phobert-base` (135 triệu tham số, giấy phép MIT; trên Hugging Face phải đăng nhập và đồng ý điều khoản của VinAI mới tải được), thêm một lớp phân loại 7 nhãn (một lời nhắn có thể có nhiều nhãn).
+- **Dữ liệu:** `ml/make_data.py` sinh **1.735 câu tổng hợp** từ mẫu câu nhóm tự viết (1.235 câu lừa, 500 câu bình thường dễ nhầm như tiền điện, góp hụi, góp vốn quán ăn), một nửa có thêm bản không dấu vì lời nhắn chuyển khoản hay gõ không dấu. Đây **không phải dữ liệu thật**. Câu của bộ 30 ca không nằm trong dữ liệu train.
+- **Train:** CPU i7 (không có GPU), 4 vòng, khoảng 28 phút. Chưa tách từ bằng VnCoreNLP (cần Java) nên PhoBERT chưa chạy đúng kiểu nó được huấn luyện.
+- **Chấm:** cùng bộ 30 ca (G2-08) và cùng cách tính mức bằng code như hàm thật. Kết quả của Gemini lấy từ lần chạy ngày 30/11.
+
+| | PhoBERT (fine-tune) | Gemini (zero-shot) |
+|---|---|---|
+| Bắt đúng ca lừa | 19/20 | 20/20 |
+| Báo nhầm ca bình thường | 0/10 | 0/10 |
+| Đúng mức | 24/30 | 27/30 |
+| Tìm ra kịch bản chính | 16/20 | 19/20 |
+| Thời gian mỗi câu | ~0,1 giây (CPU máy tính) | 1–3 giây (gọi mạng) |
+
+Trên tập kiểm tra sinh cùng kiểu với dữ liệu train, PhoBERT đạt F1 0,99, nhưng trên 30 ca do người viết thì kém Gemini. Các ca hụt cho thấy mô hình học thuộc cách nói trong mẫu hơn là hiểu ý: “trúng thưởng xe SH, chuyển tiền thuế để nhận giải” (bỏ sót hẳn), “phối hợp điều tra, không được nói với ai” (không dấu, bỏ sót), file `.apk` và đường link `toaan-tracuu.online` (không nhận ra vì mẫu không có kiểu này). Không chỉnh dữ liệu theo các ca này, vì như vậy là học thuộc đề thi.
+
+**Kết luận:** chưa đủ để thay Gemini. Muốn dùng được cần lời nhắn lừa đảo thật (đã bỏ thông tin cá nhân) và tách từ đúng cách. Hướng hợp lý hơn là dùng PhoBERT làm lớp lọc nhanh, chạy được khi mất mạng, còn Gemini vẫn là lớp chính.
+
+Chạy lại (Python 3.12, tạo venv trong `ml/.venv`, đã bỏ qua trong git):
+
+```powershell
+cd ml
+python -m venv .venv
+.venv\Scripts\pip install torch transformers scikit-learn
+.venv\Scripts\hf auth login
+.venv\Scripts\python make_data.py
+.venv\Scripts\python train.py --epochs 4
+.venv\Scripts\python evaluate.py
+```
+
+Mô hình đã train (`ml/out/phobert-lua-dao/`, khoảng 520 MB) không đưa lên git. Nhật ký train và bảng chấm nằm ở `ml/out/train_log.json`, `ml/out/eval_30.json`. Thư mục `ml` không được deploy lên Vercel (`.vercelignore`).
+
 ## Edge Function `push`
 
 Một địa chỉ (`POST /functions/v1/push`): `sub` (lưu đăng ký của máy này theo mã phòng và vai), `unsub`, `send` (gửi cho mọi máy của vai kia trong phòng).

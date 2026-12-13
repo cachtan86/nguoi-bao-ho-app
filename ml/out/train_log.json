@@ -1,0 +1,66 @@
+[
+  {
+    "epoch": 1,
+    "loss": 0.3858,
+    "val_micro_f1": 0.9034,
+    "val_exact": 0.7593,
+    "per_label_f1": {
+      "ep_khan_cap": 0.797,
+      "doa_phap_ly": 0.925,
+      "hua_loi_nhuan": 0.943,
+      "giu_bi_mat": 0.899,
+      "du_cai_file": 0.928,
+      "link_gia": 0.984,
+      "gia_nguoi_than": 0.986
+    },
+    "sec": 414
+  },
+  {
+    "epoch": 2,
+    "loss": 0.0923,
+    "val_micro_f1": 0.9819,
+    "val_exact": 0.9583,
+    "per_label_f1": {
+      "ep_khan_cap": 0.974,
+      "doa_phap_ly": 0.967,
+      "hua_loi_nhuan": 0.986,
+      "giu_bi_mat": 0.977,
+      "du_cai_file": 1.0,
+      "link_gia": 1.0,
+      "gia_nguoi_than": 0.986
+    },
+    "sec": 388
+  },
+  {
+    "epoch": 3,
+    "loss": 0.0314,
+    "val_micro_f1": 0.9934,
+    "val_exact": 0.9861,
+    "per_label_f1": {
+      "ep_khan_cap": 0.987,
+      "doa_phap_ly": 0.989,
+      "hua_loi_nhuan": 1.0,
+      "giu_bi_mat": 1.0,
+      "du_cai_file": 1.0,
+      "link_gia": 1.0,
+      "gia_nguoi_than": 0.986
+    },
+    "sec": 431
+  },
+  {
+    "epoch": 4,
+    "loss": 0.0196,
+    "val_micro_f1": 0.9934,
+    "val_exact": 0.9861,
+    "per_label_f1": {
+      "ep_khan_cap": 0.987,
+      "doa_phap_ly": 0.989,
+      "hua_loi_nhuan": 1.0,
+      "giu_bi_mat": 1.0,
+      "du_cai_file": 1.0,
+      "link_gia": 1.0,
+      "gia_nguoi_than": 0.986
+    },
+    "sec": 440
+  }
+]

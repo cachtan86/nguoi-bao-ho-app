@@ -6,3 +6,4 @@ supabase/.temp
 supabase/functions/ai
 node_modules
 dist
+ml

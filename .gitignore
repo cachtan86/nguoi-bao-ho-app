@@ -5,3 +5,7 @@ supabase/.temp
 .env*
 !.env.example
 !supabase/functions/.env.example
+ml/.venv/
+ml/out/phobert-lua-dao/
+ml/__pycache__/
+ml/out_train.log
