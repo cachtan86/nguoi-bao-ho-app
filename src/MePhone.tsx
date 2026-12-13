@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as I from './icons'
-import { BACKUPS, GUARDIANS, LIMITS, PERM_LABELS, displayName, fmtPhone, manualReady, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
+import { BACKUPS, GUARDIANS, LIMITS, PERM_LABELS, displayName, fmtPhone, habitOf, manualReady, timeOfDay, advice, result, type Actions, type Derived, type State } from './useDemo'
 import { ContactsRow, PickRow, SendButton } from './Invite'
 import { Login } from './Login'
 import type { Recorder } from './useRecorder'
@@ -115,7 +115,7 @@ const cap = (w: string) => w[0].toUpperCase() + w.slice(1)
 // 13/12: suggested notes under "Lời nhắn": what Mẹ usually writes to this person, then everyday notes for the hour.
 function NoteChips({ s, acc, note, onPick }: { s: State; acc: string; note: string; onPick: (t: string) => void }) {
   if (s.demo) return null
-  const list = noteSuggestions(s.habit.list, acc, s.clock ?? clockOf()).filter((t) => t !== note.trim())
+  const list = noteSuggestions(habitOf(s).list, acc, s.clock ?? clockOf(), habitOf(s).model).filter((t) => t !== note.trim())
   if (!list.length) return null
   return (
     <div className="note-chips" role="group" aria-label="Lời nhắn gợi ý">

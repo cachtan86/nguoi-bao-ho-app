@@ -1,10 +1,10 @@
 import * as I from './icons'
-import { HONORIFICS, fmtPhone, type Actions, type Derived, type State } from './useDemo'
+import { HONORIFICS, fmtPhone, habitOf, type Actions, type Derived, type State } from './useDemo'
 import { DEMOS } from './scenarios'
 import { aiConfigured } from './ai'
 import { newCode, readRoom, roomUrl } from './room'
 import { LAYERS } from './layers'
-import type { Clock } from './habits'
+import { LEARN_DAYS, LEARN_MIN, type Clock } from './habits'
 
 // Times on Mẹ's phone for trying the routine layers (dow 0 = Chủ nhật).
 const CLOCKS: { label: string; at: Clock | null }[] = [
@@ -16,6 +16,14 @@ const CLOCKS: { label: string; at: Clock | null }[] = [
   { label: '23:05 thứ Năm', at: { dow: 4, h: 23, m: 5 } },
 ]
 const clockKey = (c: Clock | null) => (c ? `${c.dow}-${c.h}-${c.m}` : '')
+
+function learnText(s: State): string {
+  const H = habitOf(s)
+  if (s.habitSrc === 'mau') return `Đang dùng ${H.list.length} thói quen của dữ liệu mẫu (các nút 1 chạm luôn dùng bộ này).`
+  const L = H.learning
+  if (!L.ready) return `Đang học: ${L.days}/${LEARN_DAYS} ngày, ${L.count}/${LEARN_MIN} lần chuyển. Chưa đủ thì chưa so giờ quen và tần suất.`
+  return `Đã học ${H.list.length} thói quen từ ${L.count} lần chuyển trong ${L.days} ngày${H.loading ? ', AI đang gắn mục đích…' : H.by === 'ai' ? ' (AI gắn mục đích)' : ''}.`
+}
 
 export const DISCLAIMER = 'Bản thử để thảo luận sản phẩm. Tên, số tiền, số tài khoản là ví dụ.'
 
@@ -56,6 +64,17 @@ export function Controls({ s, d, a, reset, showReset = true }: { s: State; d: De
         <button className={`seg dash${s.offToday >= 3 ? ' on' : ''}`} aria-pressed={s.offToday >= 3} disabled={!!s.demo} onClick={() => a.setOffToday(s.offToday >= 3 ? 0 : 3)}>
           {s.offToday >= 3 ? '✓ ' : ''}Mô phỏng: hôm nay đã chuyển 3 lần ngoài thói quen</button>
         <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>Hôm nay: {s.offToday} lần ngoài thói quen</span>
+      </div>
+      {/* 13/12 night: habits learned from the transfers Mẹ really sends on her phone, or the 30-day sample (demos). */}
+      <div className="grp" role="group" aria-label="Thói quen dùng để so">
+        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>Thói quen:</span>
+        <button className={`seg${s.habitSrc === 'that' ? ' on' : ''}`} aria-pressed={s.habitSrc === 'that'} disabled={!!s.demo} onClick={() => a.setHabitSrc('that')}>Học từ máy Mẹ</button>
+        <button className={`seg${s.habitSrc === 'mau' ? ' on' : ''}`} aria-pressed={s.habitSrc === 'mau'} disabled={!!s.demo} onClick={() => a.setHabitSrc('mau')}>Dữ liệu mẫu 30 ngày</button>
+        <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>{learnText(s)}</span>
+        {a.canLearn && <>
+          <button className="seg dash" disabled={!!s.demo} onClick={a.seedHabitLog}>Nạp 30 ngày mẫu vào máy này</button>
+          <button className="seg dash" disabled={!!s.demo || s.habitThat.learning.count === 0} onClick={a.clearHabitLog}>Xóa lịch sử học</button>
+        </>}
       </div>
     </div>
     <div className="controls">

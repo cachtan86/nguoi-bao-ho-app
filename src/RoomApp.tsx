@@ -45,7 +45,7 @@ export function RoomPick({ code }: { code: string }) {
 }
 
 export function RoomApp({ code, role }: { code: string; role: Role }) {
-  const { s, d, a, room } = useDemo()
+  const { s, d, a, room } = useDemo(role)
   const rec = useRecorder()
   const [link, setLink] = useState<Link>('connecting')
   const [peer, setPeer] = useState(false)

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { aiConfigured, hoiLai, hocThoiQuen, nhanDien, tomTat, type Anh, type GiaoDich, type CauHoi2, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
-import { PAST_30, clockOf, clockText, habitSummary, knownAcc, learnHabits, type Clock, type Habit } from './habits'
+import {
+  PAST_30, SAMPLE_MODEL, clearLog, clockOf, clockText, habitSummary, knownAcc, learnHabits, learningOf, loadLog, loadSummary, modelOf,
+  offTodayOf, pastOf, purposeOf, sampleLog, saveLog, saveSummary, type Clock, type Habit, type HabitModel, type Learning, type LogTx, type Purpose,
+} from './habits'
 import { layersOf, type LayerResult } from './layers'
 import { ai_2_hoi_thoai_muc_vang as AI2 } from '../supabase/functions/_shared/prompts.json'
 import { ASK_SAMPLES, EMPTY_MANUAL, MAX_NOTE, TX_CLEAN, TX_FLAG, TX_FRIEND_NO_AMOUNT, formatVnd, parseTransferText, shortVnd, txFromManual, withNote, type Demo, type ManualDraft, type Tx } from './scenarios'
@@ -79,15 +82,34 @@ export type State = {
   faceFor: 'send' | 'unlock' | null; faceSt: 'scan' | 'ok' | 'fail'; faceBack: MeScreen
   // 01/12 tối: invites go both ways. Who sent the pending invite; who guards (Lan or Tuấn); who is guarded on Lan's list.
   inviteBy: 'me' | 'lan' | null; guardian: string; ward: WardId
-  // 13/12: Mẹ's money habits learned from her last 30 days (AI labels the purposes; code works out the hours).
-  habit: HabitState
+  // 13/12: Mẹ's money habits (AI labels the purposes; code works out the hours). Two sources: the 30-day sample
+  // (one-tap demos, habitMau) and, from 13/12 night, the transfers Mẹ really sends on her phone (habitThat).
+  habitMau: HabitState
+  habitThat: HabitState
+  habitSrc: 'mau' | 'that'
   // Time on Mẹ's phone: null = the real clock; demos and the demo panel pick a fixed time.
   clock: Clock | null
   // Transfers sent today outside Mẹ's habits (layer Y after 3).
   offToday: number
 }
-export type HabitState = { by: 'ai' | 'rules'; list: Habit[]; summary: string; loading: boolean }
-const RULE_HABITS: HabitState = { by: 'rules', list: learnHabits(PAST_30), summary: habitSummary(learnHabits(PAST_30)), loading: false }
+export type HabitState = { by: 'ai' | 'rules'; list: Habit[]; summary: string; loading: boolean; model: HabitModel; learning: Learning }
+const RULE_HABITS: HabitState = {
+  by: 'rules', list: learnHabits(PAST_30), summary: habitSummary(learnHabits(PAST_30)), loading: false,
+  model: SAMPLE_MODEL, learning: { ready: true, days: 30, count: PAST_30.length },
+}
+export const habitOf = (s: Pick<State, 'habitSrc' | 'habitMau' | 'habitThat'>): HabitState => (s.habitSrc === 'mau' ? s.habitMau : s.habitThat)
+// Habits from the transfers kept on this phone. Until the learning stage is over there is no habit list,
+// only what is needed to know a recipient (layer B) and the note's purpose (layer Z).
+export function habitFromLog(log: LogTx[], loading = false): HabitState {
+  const { past, purposes } = pastOf(log.filter((t) => !t.warned))
+  const learning = learningOf(past)
+  const list = learning.ready ? learnHabits(past, purposes) : []
+  const saved = loadSummary()
+  const summary = !learning.ready
+    ? `Trợ lý đang học thói quen chuyển tiền (mới thấy ${learning.count} lần trong ${learning.days} ngày), chưa so giờ quen.`
+    : saved && saved.n === past.length ? saved.text : habitSummary(list)
+  return { by: purposes.some(Boolean) ? 'ai' : 'rules', list, summary, loading, model: modelOf(past, purposes), learning }
+}
 
 export type LoginRole = 'me' | 'lan'
 export type Login = { step: 'phone' | 'otp' | 'done'; draft: string; code: string; otp: string; err: string | null }
@@ -116,7 +138,7 @@ const init = (): State => ({
   backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
   mode: 'cung', lanHist: false, manual: EMPTY_MANUAL, paste: '', pasteErr: null,
   pendingProt: null, remote: false, lanLock: true, locked: false, faceFor: null, faceSt: 'scan', faceBack: 'home',
-  inviteBy: null, guardian: 'Lan', ward: 'hoa', habit: RULE_HABITS, clock: null, offToday: 0,
+  inviteBy: null, guardian: 'Lan', ward: 'hoa', habitMau: RULE_HABITS, habitThat: habitFromLog(loadLog()), habitSrc: 'that', clock: null, offToday: offTodayOf(loadLog()),
   ...(() => {
     const me = savedLogin('me'), lan = savedLogin('lan')
     return { mePhone: me ?? '', lanPhone: lan ?? '', meLogin: me === null ? FRESH_LOGIN : DONE_LOGIN, lanLogin: lan === null ? FRESH_LOGIN : DONE_LOGIN }
@@ -215,10 +237,11 @@ const SIGN_TEXT: Record<string, string> = {
 export function layersFor(s: State): LayerResult | null {
   if (s.ctx === 'ask') return null
   const fx = finalTx(s)
+  const H = habitOf(s)
   return layersOf({
-    scenarios: s.ai1.r?.scenarios ?? [], momoFlag: s.tx.momoFlag, known: !!s.tx.known || knownAcc(s.tx.acc), firstOn: s.first,
+    scenarios: s.ai1.r?.scenarios ?? [], momoFlag: s.tx.momoFlag, known: !!s.tx.known || knownAcc(s.tx.acc, H.model), firstOn: s.first,
     amount: fx.gd.so_tien ?? 0, limit: s.limit, remote: s.remote, acc: s.tx.acc, note: s.tx.note,
-    at: s.clock ?? clockOf(), offToday: s.offToday, habits: s.habit.list, aiPurpose: s.ai1.r?.muc_dich,
+    at: s.clock ?? clockOf(), offToday: s.offToday, habits: H.list, aiPurpose: s.ai1.r?.muc_dich, model: H.model, learning: H.learning,
   })
 }
 
@@ -304,12 +327,13 @@ export function outcomeText(s: State): string {
   return lan + now
 }
 // A transfer that went out without fitting a habit counts toward today's off-habit transfers (layer Y).
-const bumpOff = (s: State): Partial<State> => { const L = layersFor(s); return L && !L.habit.fit ? { offToday: s.offToday + 1 } : {} }
+// While still learning nothing is "off" yet: there is no habit to be outside of.
+const bumpOff = (s: State): Partial<State> => { const L = layersFor(s); return L && habitOf(s).learning.ready && !L.habit.fit ? { offToday: s.offToday + 1 } : {} }
 // What AI-1 is told about Mẹ's routine: the learned habits and how this transfer compares (code decides both).
 export function routineFor(s: State): string {
   const L = layersFor(s)
   const at = clockText(s.clock ?? clockOf())
-  return `Thói quen: ${s.habit.summary}. Lần này: ${at}. ${L?.habit.line ?? ''}`.slice(0, 600)
+  return `Thói quen: ${habitOf(s).summary}. Lần này: ${at}. ${L?.habit.line ?? ''}`.slice(0, 600)
 }
 const freezeHistory = (s: State): Hist[] =>
   s.history[0] && s.history[0].id === s.flow && !s.history[0].outcome ? [{ ...s.history[0], outcome: outcomeText(s) }, ...s.history.slice(1)] : s.history
@@ -535,7 +559,9 @@ const shareable = (st: Partial<State>) => Object.fromEntries(Object.entries(st).
 
 export type Sync = { send: (patch: Record<string, unknown>) => void }
 
-export function useDemo() {
+// role: this device's seat in a two-phone room. Mẹ's phone (or one screen showing both) owns her transfer log.
+export function useDemo(role?: 'me' | 'lan') {
+  const owner = role !== 'lan'
   // sRef is the source of truth and is updated immediately, so async flows (AI calls, one-tap demos)
   // read the latest state right after an update instead of waiting for React to render.
   const sRef = useRef<State>(init())
@@ -583,6 +609,18 @@ export function useDemo() {
     if (patch.me !== undefined && patch.me !== 'yellow' && patch.me !== 'warn' && patch.me !== 'hold') clearInterval(iv.current)
     // An empty number from the other phone (it never knew it) must not wipe the one this phone signed in with.
     const safe = { ...patch }
+    // Mẹ's phone is the only one that knows her transfers: a copy coming back from Lan's phone is older, so keep
+    // ours and send it again (a full snapshot from Lan's phone, sent when Mẹ joins, would otherwise wipe it).
+    if (role === 'me' && safe.habitThat !== undefined) {
+      delete safe.habitThat
+      pending.current.habitThat = p.habitThat
+      if (flushT.current === undefined) flushT.current = window.setTimeout(() => {
+        flushT.current = undefined
+        const out = pending.current
+        pending.current = {}
+        if (Object.keys(out).length) sync.current?.send(out)
+      }, 80)
+    }
     if (safe.mePhone === '' && p.mePhone) delete safe.mePhone
     if (safe.lanPhone === '' && p.lanPhone) delete safe.lanPhone
     const n = { ...p, ...safe }
@@ -689,20 +727,80 @@ export function useDemo() {
     if (p.t[0]) void summarize(p.tx.gd, p.ai1.r?.scenarios ?? [], p.ai2.r?.cau_tra_loi ?? null)
   }
 
-  // Learn Mẹ's habits once per page: the AI labels each past transfer's purpose and writes the habit in plain words;
-  // the hours and amounts are worked out in code. Without the AI the keyword guess is used (already in state).
+  // Learn the sample habits once per page (one-tap demos): the AI labels each past transfer's purpose and writes the
+  // habit in plain words; the hours and amounts are worked out in code. Without the AI the keyword guess is used.
   useEffect(() => {
     if (!aiConfigured) return
     let live = true
-    upd((p) => ({ habit: { ...p.habit, loading: true } }))
+    upd((p) => ({ habitMau: { ...p.habitMau, loading: true } }))
     const rows = PAST_30.map((t) => ({ thu: t.dow, gio: `${t.h}:${String(t.m).padStart(2, '0')}`, nguoi_nhan: t.name, so_tien: t.amount, noi_dung: t.note }))
     hocThoiQuen(rows, derive(sRef.current).addr).then((r) => {
       if (!live) return
       const list = learnHabits(PAST_30, r.muc_dich)
-      upd({ habit: { by: 'ai', list, summary: r.tom_tat || habitSummary(list), loading: false } })
-    }).catch(() => { if (live) upd((p) => ({ habit: { ...p.habit, loading: false } })) })
+      upd((p) => ({ habitMau: { ...p.habitMau, by: 'ai', list, summary: r.tom_tat || habitSummary(list), loading: false } }))
+    }).catch(() => { if (live) upd((p) => ({ habitMau: { ...p.habitMau, loading: false } })) })
     return () => { live = false }
   }, [])
+
+  // 13/12 night: real learning on Mẹ's phone. Once the learning stage is over, the AI labels the purposes of the
+  // newest transfers (at most 60, those it has not labelled yet) and rewrites the summary; labels are kept in the log.
+  const labelT = useRef<number | undefined>(undefined)
+  const labelLog = useCallback(() => {
+    if (!owner || !aiConfigured) return
+    clearTimeout(labelT.current)
+    labelT.current = window.setTimeout(async () => {
+      const log = loadLog()
+      const rows = pastOf(log.filter((t) => !t.warned))
+      if (!learningOf(rows.past).ready) return
+      const saved = loadSummary()
+      const fresh = log.filter((t) => !t.warned).slice(-60)
+      if (fresh.every((t) => t.p) && saved?.n === rows.past.length) return
+      upd((p) => ({ habitThat: { ...p.habitThat, loading: true } }))
+      try {
+        const sent = fresh.map((t) => { const d = new Date(t.ts); return { thu: d.getDay(), gio: `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, nguoi_nhan: t.name, so_tien: t.amount, noi_dung: t.note } })
+        const r = await hocThoiQuen(sent, derive(sRef.current).addr)
+        const now = loadLog()
+        fresh.forEach((t, i) => {
+          const m = r.muc_dich[i]
+          const row = now.find((x) => x.id === t.id)
+          // Fee, fine or investment words always win over the AI's label (same rule as checkHabit).
+          if (row && m) row.p = purposeOf(row.note) === 'la' ? 'la' : m
+        })
+        saveLog(now)
+        if (r.tom_tat) saveSummary(r.tom_tat, pastOf(now.filter((t) => !t.warned)).past.length)
+        upd({ habitThat: habitFromLog(now) })
+      } catch {
+        upd((p) => ({ habitThat: { ...p.habitThat, loading: false } }))
+      }
+    }, 1500)
+  }, [owner, upd])
+  useEffect(() => { labelLog(); return () => clearTimeout(labelT.current) }, [labelLog])
+
+  // Every transfer that really goes out on Mẹ's phone (not a one-tap demo) is written to her log, whichever
+  // phone pressed the last button (Lan's "an toàn" finishes the transfer on Mẹ's phone too).
+  useEffect(() => {
+    if (!owner) return
+    const p = sRef.current
+    const out = p.paid || p.res === 'sentPlain' || p.res === 'sentOk' || p.res === 'sentWarn'
+    if (!out || p.habitSrc !== 'that' || p.ctx === 'ask') return
+    const fx = finalTx(p)
+    const amount = fx.gd.so_tien ?? 0
+    if (amount <= 0 || !p.flow) return
+    const log = loadLog()
+    if (log.some((t) => t.id === p.flow)) return
+    const L = layersFor(p)
+    const warned = p.res === 'sentWarn' || (p.ai1.r?.scenarios.length ?? 0) > 0 || p.tx.momoFlag || p.remote
+    const local = purposeOf(p.tx.note)
+    const ai = p.ai1.r?.muc_dich as Purpose | undefined
+    log.push({
+      id: p.flow, ts: Date.now(), name: p.tx.name, acc: p.tx.acc, amount, note: p.tx.note,
+      off: p.habitThat.learning.ready && !L?.habit.fit, ...(warned ? { warned: true } : {}),
+      ...(local === 'la' ? { p: 'la' as Purpose } : ai ? { p: ai } : {}),
+    })
+    saveLog(log)
+    upd({ habitThat: habitFromLog(log) })
+    labelLog()
+  }, [s.paid, s.res, s.flow, owner, upd, labelLog])
 
   const loginOf = (r: LoginRole) => (r === 'me' ? sRef.current.meLogin : sRef.current.lanLogin)
   const setLogin = (r: LoginRole, L: Partial<Login>) => upd({ [r === 'me' ? 'meLogin' : 'lanLogin']: { ...loginOf(r), ...L } } as Partial<State>)
@@ -843,7 +941,7 @@ export function useDemo() {
     clearInterval(iv.current)
     const k = sRef.current
     put({ ...init(), honorific: k.honorific, userName: k.userName, backup: k.backup, noAnsPlan: k.noAnsPlan, mePhone: k.mePhone, lanPhone: k.lanPhone, meLogin: DONE_LOGIN, lanLogin: DONE_LOGIN, history: freezeHistory(k), me: 'home', con: 'home', demo: demo.id, epoch: k.epoch + 1,
-      habit: k.habit, clock: demo.at, offToday: demo.offToday ?? 0,
+      habitMau: k.habitMau, habitThat: k.habitThat, habitSrc: 'mau', clock: demo.at, offToday: demo.offToday ?? 0,
       // The one-tap demos run "Lan cùng quyết" unless the demo itself is the "Mẹ tự quyết" one.
       mode: demo.mode ?? 'cung', remote: !!demo.remote, ...(demo.mode === 'tu' ? { t: [false, true, false] as State['t'], hold: false } : {}) })
     const start = run.current
@@ -903,7 +1001,7 @@ export function useDemo() {
   const restore = () => upd((p) => ({ me: p.mb, con: p.cb }))
 
   const actions = {
-    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), habit: sRef.current.habit, honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, remote: sRef.current.remote, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
+    reset: () => { run.current++; clearInterval(iv.current); put({ ...init(), habitMau: sRef.current.habitMau, habitThat: sRef.current.habitThat, offToday: owner ? offTodayOf(loadLog()) : sRef.current.offToday, honorific: sRef.current.honorific, userName: sRef.current.userName, noAnsPlan: sRef.current.noAnsPlan, remote: sRef.current.remote, mePhone: sRef.current.mePhone, lanPhone: sRef.current.lanPhone, meLogin: sRef.current.meLogin, lanLogin: sRef.current.lanLogin, epoch: sRef.current.epoch + 1 }) },
     setScenario: (id: 'flag' | 'clean') => {
       const tx = id === 'flag' ? TX_FLAG : TX_CLEAN
       const p = sRef.current
@@ -975,6 +1073,21 @@ export function useDemo() {
     // Demo panel: the time on Mẹ's phone (null = real clock) and how many off-habit transfers went out today.
     setClock: (clock: Clock | null) => upd({ clock }),
     setOffToday: (n: number) => upd({ offToday: Math.max(0, Math.min(9, n)) }),
+    // Test panel: which habits the checks use, and the log kept on Mẹ's phone.
+    setHabitSrc: (habitSrc: 'mau' | 'that') => upd({ habitSrc }),
+    canLearn: owner,
+    seedHabitLog: () => {
+      if (!owner) return
+      const log = [...sampleLog(), ...loadLog()].sort((a, b) => a.ts - b.ts)
+      saveLog(log)
+      upd({ habitThat: habitFromLog(log), habitSrc: 'that' })
+      labelLog()
+    },
+    clearHabitLog: () => {
+      if (!owner) return
+      clearLog()
+      upd({ habitThat: habitFromLog([]), offToday: 0 })
+    },
     flipLanLock: () => {
       const p = sRef.current
       if (p.lanLock) lowerProt('lanLock', { lanLock: false }, 'không cho Lan tạm khóa ví')

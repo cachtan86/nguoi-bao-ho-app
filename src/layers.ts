@@ -1,7 +1,7 @@
 // The seven warning layers (13/12, team approved). Each layer that lights up is one sign:
 // 0 signs → let it go; 1 sign → ask Mẹ one question; 2 or more → hold the money (the rule locked in on 30/11).
 // Everything here is plain code; the AI only supplies the scenarios (A) and the purpose of the note (Z).
-import { SMALL_MAX, checkHabit, type Clock, type Habit, type HabitCheck, type Purpose } from './habits'
+import { SMALL_MAX, checkHabit, type Clock, type Habit, type HabitCheck, type HabitModel, type Learning, type Purpose } from './habits'
 
 export type LayerId = 'A' | 'B' | 'C' | 'D' | 'X' | 'Y' | 'Z'
 export const LAYERS: { id: LayerId; name: string; what: string }[] = [
@@ -32,6 +32,9 @@ export type LayerInput = {
   offToday: number
   habits: Habit[]
   aiPurpose?: Purpose | null
+  // Where the habits came from: the 30-day sample (demos) or Mẹ's own transfers on this phone.
+  model?: HabitModel
+  learning?: Learning
 }
 export type Lit = { id: LayerId; name: string; detail: string }
 export type LayerResult = { lit: Lit[]; count: number; habit: HabitCheck; newBig: boolean }
@@ -57,7 +60,7 @@ export function layersOf(i: LayerInput): LayerResult {
     add('C', i.limit > 0 && i.amount > i.limit * 1_000_000 ? `${money(i.amount)}, vượt hạn mức Mẹ đặt ${money(i.limit * 1_000_000)}` : `${money(i.amount)}, lớn hơn hẳn mọi lần trước`)
   if (i.remote) add('D', 'Máy có dấu hiệu bị điều khiển từ xa')
   // No amount yet (a QR without one): the routine layers wait until Mẹ types it.
-  const habit: HabitCheck = i.amount > 0 ? checkHabit(i.habits, { acc: i.acc, amount: i.amount, note: i.note }, i.at, i.offToday, i.aiPurpose)
+  const habit: HabitCheck = i.amount > 0 ? checkHabit(i.habits, { acc: i.acc, amount: i.amount, note: i.note }, i.at, i.offToday, i.aiPurpose, i.model, i.learning)
     : { fit: null, purpose: 'chua_ro', small: false, x: null, y: null, z: null, line: '' }
   if (habit.x) add('X', habit.x)
   if (habit.y) add('Y', habit.y)
