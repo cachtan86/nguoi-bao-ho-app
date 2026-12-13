@@ -252,3 +252,37 @@ Deno.test('thoi_quen (13/12): one purpose per past transfer, bad labels become n
   const tooMany = await handle(post({ task: 'thoi_quen', giao_dich_cu: Array(61).fill(rows[0]) }), env, fakeGemini([]).f)
   assertEquals(tooMany.status, 400)
 })
+
+Deno.test('nhan_dien cau_hoi_2: kept for transfers, cleaned, dropped when malformed', async () => {
+  const q = { cau_hoi: 'Mế có nhớ là đã đóng tiền điện tháng trước rồi không', nghi_khi: 'Co' }
+  const g = fakeGemini([{ level: 'Vang', scenarios: [], muc_dich: 'hoa_don', cau_hoi_2: q, reason: 'ok' }])
+  const out = await (await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, g.f)).json()
+  assertEquals(out.cau_hoi_2, { cau_hoi: 'Mẹ có nhớ là đã đóng tiền điện tháng trước rồi không?', nghi_khi: 'Co' })
+  const odd = fakeGemini([{ level: 'Vang', scenarios: [], cau_hoi_2: { cau_hoi: 'Mẹ đã gọi lại số cũ chưa?', nghi_khi: 'maybe' }, reason: 'ok' }])
+  assertEquals((await (await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, odd.f)).json()).cau_hoi_2.nghi_khi, 'Co')
+  for (const bad of [null, 'text', { cau_hoi: 'x' }, { cau_hoi: 'a'.repeat(200) }]) {
+    const b = fakeGemini([{ level: 'Vang', scenarios: [], cau_hoi_2: bad, reason: 'ok' }])
+    assertEquals((await (await handle(post({ task: 'nhan_dien', giao_dich: GD }), env, b.f)).json()).cau_hoi_2, null)
+  }
+  const link = fakeGemini([{ level: 'Vang', scenarios: [], cau_hoi_2: q, reason: 'ok' }])
+  const lo = await (await handle(post({ task: 'nhan_dien', giao_dich: { ...GD, nguon: 'tu_gui_link', momo_flag_vao: null } }), env, link.f)).json()
+  assertEquals(lo.cau_hoi_2, null)
+})
+
+Deno.test('hoi_lai with the key question and cau_hoi_them: one suspicious answer is Đỏ', async () => {
+  const them = { cau_hoi: 'Mẹ đã gọi lại số cũ của cháu để hỏi chưa?', nghi_khi: 'Khong' }
+  const ask = (replies: string[], spoken: string[], extra: unknown = them) =>
+    handle(post({ task: 'hoi_lai', giao_dich: GD, chi_hoi: [2], cau_hoi_them: extra, cau_tra_loi_tho: spoken }), env, fakeGemini([{ cau_tra_loi: replies, reason: 'ok' }]).f)
+  const sus = await (await ask(['Khong', 'Khong'], ['Không', 'Chưa gọi'])).json()
+  assertEquals([sus.level, sus.nghi], ['Do', [false, true]])
+  const calm = await (await ask(['Khong', 'Co'], ['Không', 'Gọi rồi'])).json()
+  assertEquals([calm.level, calm.nghi], ['Vang', [false, false]])
+  assertEquals((await (await ask(['Co', 'Co'], ['Có', 'Gọi rồi'])).json()).level, 'Do')
+  const g = fakeGemini([{ cau_tra_loi: ['Khong', 'Co'], reason: 'ok' }])
+  await handle(post({ task: 'hoi_lai', giao_dich: GD, chi_hoi: [2], cau_hoi_them: them, cau_tra_loi_tho: ['Không', 'Rồi'] }), env, g.f)
+  assertEquals(g.calls[0].body.contents[0].parts[0].text.includes(them.cau_hoi), true)
+  assertEquals((await ask(['Khong'], ['Không'])).status, 400)
+  for (const bad of [{ cau_hoi: 'Hỏi gì?', nghi_khi: 'x' }, { cau_hoi: 'a'.repeat(200), nghi_khi: 'Co' }, 'text']) {
+    assertEquals((await ask(['Khong', 'Khong'], ['Không', 'Không'], bad)).status, 400)
+  }
+})

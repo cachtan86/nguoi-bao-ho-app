@@ -43,8 +43,8 @@ export function Controls({ s, d, a, reset, showReset = true }: { s: State; d: De
       </div>
       <span style={{ fontSize: 12.5, color: 'var(--text-2)' }}>
         {s.ctx === 'transfer' || s.me === 'transfer' || s.me === 'verdict'
-          ? `${d.lit.length} lớp sáng: ${d.lit.length === 0 ? 'cho chuyển' : d.lit.length === 1 ? 'hỏi Mẹ 1 câu' : 'giữ tiền lại'}. ${d.habitCheck?.line ?? ''}`
-          : '0 lớp: cho chuyển. 1 lớp: hỏi Mẹ 1 câu. Từ 2 lớp: giữ tiền lại.'}
+          ? `${d.lit.length} lớp sáng: ${d.lit.length === 0 ? 'cho chuyển' : d.lit.length === 1 ? 'hỏi Mẹ 2 câu' : 'giữ tiền lại'}. ${d.habitCheck?.line ?? ''}`
+          : '0 lớp: cho chuyển. 1 lớp: hỏi Mẹ 2 câu. Từ 2 lớp: giữ tiền lại.'}
       </span>
       <div className="grp" role="group" aria-label="Giờ trên máy Mẹ">
         <label htmlFor="clock" style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-2)' }}>Giờ trên máy Mẹ:</label>

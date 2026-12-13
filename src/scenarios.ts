@@ -158,7 +158,7 @@ export const TX_CLEAN: Tx = {
 
 // The three one-tap demos from G2-05 (G2-05_MockScenarios_3Buttons_Son.json). Inputs only; every result comes from the AI.
 export type Demo = {
-  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien' | 'chiem_may' | 'lech_gio'; label: string; tx: Tx; answers: string[]
+  id: 'cong_an' | 'dau_tu' | 'hoi_lai' | 'nguoi_quen' | 'tu_quyet' | 'goi_dien' | 'chiem_may' | 'lech_gio'; label: string; tx: Tx; answers: string[]; answer2?: string
   // 01/12: run with "Mẹ tự quyết" (no alert to Lan), or type an account number the way a caller dictates it.
   // remote: the phone shows signs of being controlled from afar (a strange link installed a remote-control app).
   mode?: 'tu'; manual?: ManualDraft; remote?: boolean

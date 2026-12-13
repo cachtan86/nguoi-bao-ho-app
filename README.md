@@ -17,7 +17,7 @@ Bố mẹ lớn tuổi được bảo vệ, con là người bảo hộ. Khi b�
 | Đồng ý lời mời, chọn người thứ hai khi Lan không nghe máy (hoặc bỏ qua), chọn quyền, tự ghi âm lời dặn (hoặc “Bỏ qua, ghi sau”, khi đó dùng giọng máy) | Mời Mẹ bật Người Bảo Hộ |
 | Quét mã QR (camera hoặc mã mẫu), QR có sẵn số tiền hoặc tự nhập | Nhận cảnh báo ngắn “Cần gọi ngay” / “Cần để ý” + câu nên nói, “Xem chi tiết” để xem đủ |
 | Chuyển tiền 2 bước: màn Chuyển tiền (người nhận, số tiền, lời nhắn, nhãn MoMo) → bấm Tiếp tục → màn Người Bảo Hộ báo kết quả AI-1. Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi | Gọi Mẹ, hoặc nhắn chữ to lên màn hình Mẹ đang giữ tiền (đọc to luôn) khi kẻ lừa đang giữ máy Mẹ |
-| 1 dấu hiệu: phát lời dặn, Trợ lý hỏi 1 câu quan trọng nhất, trả lời bằng nút hoặc giọng nói (AI-2). Có → giữ tiền; Không → “Vẫn chuyển” chỉ mở sau 10 phút hoặc khi đã nói chuyện với Lan | Chọn kết quả (lừa đảo / an toàn), phản ánh cho MoMo |
+| 1 dấu hiệu: phát lời dặn, Trợ lý hỏi 2 câu: câu chính cố định và 1 câu theo đúng tình huống (từ 13/12), trả lời bằng nút hoặc giọng nói (AI-2). 1 câu đáng ngờ → giữ tiền; cả 2 bình thường → “Vẫn chuyển” chỉ mở sau 10 phút hoặc khi đã nói chuyện với Lan | Chọn kết quả (lừa đảo / an toàn), phản ánh cho MoMo |
 | Giữ tiền lại: “Tiền đang được giữ lại, chưa mất. Sau 30 phút, tiền tự trả về ví.” | Danh sách người Mẹ đã chặn: tên, số tài khoản, ngân hàng, chép để trình báo, nút Gọi 113 |
 | Hỏi Trợ lý: gửi ảnh chụp, dán link/tin nhắn, hoặc nói | Tóm tắt AI-3: chuyện gì, dấu hiệu, nên nói gì |
 
@@ -66,6 +66,7 @@ Thêm: **thông báo đẩy (Web Push)** ở chế độ 2 máy — bật thông
   | Y | Tần suất | Đã có 3 lần chuyển ngoài thói quen trong ngày |
   | Z | Mục đích | Lời nhắn nói về phí, phạt, hồ sơ, đầu tư (luôn tính), hoặc mục đích khác hẳn mọi lần chuyển cho người này |
 - **Trợ lý học thói quen của Mẹ** (`src/habits.ts`): người lớn tuổi chuyển tiền theo lịch quen (đi chợ buổi sáng, mua thuốc thứ Ba và thứ Sáu, gửi cháu tối Chủ nhật). AI-0 mới (`task: thoi_quen`) đọc 30 ngày giao dịch mẫu, gắn mục đích cho từng giao dịch và viết lại thói quen bằng lời thường; **code** tính ngày, khung giờ và mức tiền của từng thói quen (3 lần trở lên trong 30 ngày). Chưa nối được AI thì dùng từ khóa. Thói quen chỉ dùng bên trong, không hiện trên máy Mẹ.
+- **Trợ lý hỏi 2 câu** (Huy góp ý 13/12): trước đây vụ nào cũng chỉ hỏi "Họ có đang giữ máy, chỉ Mẹ từng bước không?". Giờ hỏi thêm 1 câu bám tình huống, ví dụ vụ nhắc nợ tiền điện: "Mẹ có nhớ là Mẹ đã đóng tiền điện tháng trước rồi không?". 1 câu đáng ngờ là giữ tiền.
 - **Lớp và thói quen là phần lõi, không hiện cho người dùng** (Huy góp ý 13/12): máy Mẹ chỉ thấy một câu lý do của Trợ lý (và dòng vượt hạn mức nếu có), không thấy danh sách lớp hay thẻ thói quen. Máy Lan gom lịch sử thành một dòng "Hôm nay có N cảnh báo", bấm vào mới mở từng vụ. Bảng thử bên ngoài 2 máy vẫn hiện 7 lớp để nhóm kiểm tra.
 - **Hạn mức ngoài thói quen**: ngoài lịch quen, Mẹ vẫn chuyển thoải mái tối đa 3 lần mỗi ngày, mỗi lần dưới 1 triệu, nên nếu bị lừa theo cách này thì mất nhiều nhất khoảng 3 triệu. Quá mức đó thì lớp X, Y, Z lên tiếng.
 - **AI-1 nhận thêm `thoi_quen` và trả thêm `muc_dich`**: Trợ lý viết lý do sát nếp sinh hoạt của Mẹ ("giờ này Mẹ chưa từng chuyển tiền"), nhưng không được tự gắn kịch bản hay đổi mức vì lệch thói quen. Chữ "phí, phạt, đầu tư" trong lời nhắn luôn thắng nhãn AI.
@@ -149,7 +150,7 @@ src/
   Splash.tsx, QrScanner.tsx, useSpeech.ts, useRecorder.ts, speak.ts, image.ts, icons.tsx, styles.css
 supabase/functions/
   ai/core.ts       logic hàm AI (tính mức, làm sạch từ, gọi Gemini)   ai/index.ts   điểm vào
-  ai/core.test.ts  20 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
+  ai/core.test.ts  22 test (không cần khóa)                          ai/smoke.ts   thử với Gemini thật
   _shared/prompts.json   4 system prompt (thêm AI-0 học thói quen 13/12) + ca test (chép từ G1-03)
   push/core.ts     kiểm tra đầu vào, mẫu câu thông báo cố định        push/index.ts  lưu đăng ký, gửi thông báo
   push/core.test.ts  5 test (không cần mạng, không cần khóa)
@@ -169,7 +170,7 @@ Một địa chỉ, 4 việc (`POST /functions/v1/ai`):
 | `hoi_lai` (AI-2) | `giao_dich`, `bo_cau_hoi`, `chi_hoi` (câu nào đã hỏi; app gửi `[2]`), `cau_tra_loi_tho` (đúng số câu đã hỏi) | `level`, `cau_tra_loi`, `so_cau_co`, `reason` |
 | `tom_tat` (AI-3) | `giao_dich`, `scenarios`, `ket_qua_ai_2` | `chuyen_gi`, `dau_hieu`, `nen_noi`, `tom_tat_2_cau` |
 
-- Mức Xanh/Vàng/Đỏ, việc thay từ khó, và việc bỏ “ép khẩn cấp” khi lời nhắn không có chữ giục giã đều do **code** làm, không tin AI tự trả. Chỉ hỏi 1 câu thì: Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
+- Mức Xanh/Vàng/Đỏ, việc thay từ khó, và việc bỏ “ép khẩn cấp” khi lời nhắn không có chữ giục giã đều do **code** làm, không tin AI tự trả. Hỏi 2 câu (từ 13/12): chỉ cần 1 câu trả lời đáng ngờ là Đỏ, cả 2 bình thường là Vàng (chưa đủ để coi là an toàn). Câu 2 do AI-1 viết kèm `nghi_khi` (trả lời nào là đáng ngờ); AI lỗi thì dùng câu dự phòng theo kịch bản trong `prompts.json`.
 - Gọi Gemini: model chính với khóa chính; hết lượt (429) thì khóa dự phòng (project khác). Model chính lỗi hoặc chưa trả lời sau 2,5 giây thì gọi song song model dự phòng, bên nào trả lời trước thì dùng. Mỗi model tối đa 9 giây (ảnh: gấp đôi). Trường `model` cho biết model nào đã trả lời.
 - Chặn dồn dập 30 lần/phút mỗi IP, giới hạn kích thước ảnh. Gemini dùng gói miễn phí (không phát sinh tiền); hết lượt thì app dùng quy tắc có sẵn.
 

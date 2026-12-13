@@ -12,7 +12,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 - Chạy thử: `npm run dev` → http://localhost:5173 (Chrome)
 - Build: `npm run build` (gồm `tsc -b`, phải hết lỗi kiểu)
-- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 20 test, tất cả phải đạt.
+- Test hàm AI (không cần khóa): `cd supabase/functions/ai` rồi `deno test core.test.ts`. Hiện có 22 test, tất cả phải đạt.
 - Test hàm push (không cần mạng): `cd supabase/functions/push` rồi `deno test --no-lock --allow-env --allow-read core.test.ts`. Hiện có 5 test.
 - Thử 2 máy trên 1 máy tính: mở 2 tab `http://localhost:5173/?phong=12345`, một tab vai Mẹ, một tab vai Lan (nối qua BroadcastChannel).
 
@@ -22,7 +22,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 - Mức Xanh/Vàng/Đỏ, việc thay từ khó và việc bỏ "ép khẩn cấp" do **code** trong `supabase/functions/ai/core.ts` quyết định. Không tin mức do Gemini tự trả về.
 - Quy tắc đã chốt:
   - Từ 2 dấu hiệu trở lên (cờ cảnh báo của MoMo tính là 1): giữ tiền lại ngay, không hỏi.
-  - 1 dấu hiệu: hỏi đúng 1 câu. Trả lời Có → Đỏ, Không → Vàng (chưa đủ để coi là an toàn).
+  - 1 dấu hiệu: từ 13/12 (Huy góp ý, nhóm duyệt) hỏi 2 câu. Câu 1 cố định (câu chính của bộ câu hỏi, `KEY_Q`); câu 2 theo tình huống do AI-1 viết (`cau_hoi_2`, kèm `nghi_khi` là câu trả lời đáng ngờ), AI lỗi thì lấy `bo_cau_hoi_2_du_phong` trong `prompts.json`. Chỉ cần 1 câu đáng ngờ → Đỏ; cả 2 bình thường → Vàng (chưa đủ để coi là an toàn).
   - Từ 13/12 (nhóm duyệt): dấu hiệu = số lớp sáng trong 7 lớp A–Z (`layersOf` trong `src/layers.ts`, gọi qua `layersFor` trong `useDemo.ts`; `holdNow = AI-1 Đỏ || số lớp >= 2 || remote`). A nội dung (kịch bản AI-1), B người nhận (cờ MoMo, hoặc lần đầu từ 1 triệu; lần đầu + từ 5 triệu vẫn chỉ 1 dấu hiệu, tắt được bằng “Báo Lan lần đầu”), C số tiền (người quen, từ 5 triệu hoặc vượt hạn mức), D bối cảnh (`remote`), X lệch giờ quen, Y quá 3 lần ngoài thói quen/ngày, Z mục đích lạ. X, Y, Z tính từ thói quen học được (`src/habits.ts`): ngoài thói quen được tối đa 3 lần/ngày, mỗi lần dưới 1 triệu. Người nhận quen (`known` hoặc có trong 30 ngày) không tính B. Mỗi nút demo có giờ cố định (`at`), đổi giờ là đổi kết quả.
   - Lớp và thói quen là phần lõi (Huy, 13/12): không hiện danh sách lớp hay thẻ thói quen trên máy Mẹ, máy Lan; chỉ Bảng thử được hiện. Lịch sử trên máy Lan gom thành một dòng, bấm mới mở.
   - AI-0 (`task: thoi_quen`) chỉ gắn mục đích cho giao dịch cũ và viết tóm tắt; khung giờ, ngày, mức tiền do code tính. AI-1 trả `muc_dich` nhưng chữ phí/phạt/đầu tư (từ khóa) luôn thắng.
@@ -58,7 +58,7 @@ Chi tiết tính năng, công nghệ và cách deploy nằm trong `README.md`. �
 
 ## Sau mỗi lần sửa code
 
-1. `npm run build`, 20 test hàm AI và 5 test hàm push đều đạt.
+1. `npm run build`, 22 test hàm AI và 5 test hàm push đều đạt.
 2. Thử lại 8 nút demo 1 chạm (Giả danh công an, Đầu tư lãi cao, Trợ lý hỏi lại, Chuyển cho người quen, Mẹ tự quyết, Bị gọi điện, tự nhập STK, Bị chiếm máy qua link lạ, Lệch giờ quen) và luồng 2 máy. Dùng skill `webapp-testing`, chụp ở khung điện thoại (khoảng 390×844).
 3. Cập nhật `README.md` nếu đổi thư viện, phiên bản hoặc tính năng.
 4. Nhắc nhóm đóng gói lại zip ở `FintechAI_ImagineWorkspace/03_GiaiDoan3_Launch/G3-04_SourceCode_README/` (bỏ `node_modules`, `.env*` trừ `.env.example`, `.vercel`, `supabase/.temp`, `.claude`).

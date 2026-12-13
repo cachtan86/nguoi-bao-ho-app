@@ -574,7 +574,9 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             <div className="card" style={{ padding: '22px 20px', background: 'var(--guardian-soft)', border: 0 }} aria-live="polite">
               <p style={{ fontSize: 21, fontWeight: 700, color: 'var(--guardian)' }}>{x('Con đang nghe Mẹ trả lời…')}</p></div>
           ) : (<>
-            <div className="card" style={{ padding: '22px 20px' }}><p style={{ fontSize: 23, fontWeight: 700, lineHeight: 1.35 }}>{d.qText}</p></div>
+            <div className="card" style={{ padding: '18px 20px 22px', gap: 6 }}>
+              <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-2)' }}>Câu {d.qNo} trên 2</p>
+              <p style={{ fontSize: 23, fontWeight: 700, lineHeight: 1.35 }}>{d.qText}</p></div>
             <div style={{ display: 'flex', gap: 12 }}>
               <button className="yn" onClick={a.yes} disabled={!!s.demo || speech.listening}>Có</button>
               <button className="yn" onClick={a.no} disabled={!!s.demo || speech.listening}>Không</button>
@@ -587,7 +589,7 @@ export function MePhone({ s, d, a, rec }: { s: State; d: Derived; a: Actions; re
             {speech.error && <p className="err">{speech.error}</p>}
           </>)}
           {s.spoken.length > 0 && (
-            <p style={{ fontSize: 16, color: 'var(--text-2)' }} aria-live="polite">{x('Mẹ trả lời:')} <b style={{ color: 'var(--text)' }}>{s.spoken[0]}</b></p>
+            <p style={{ fontSize: 16, color: 'var(--text-2)' }} aria-live="polite">{x('Mẹ trả lời:')} <b style={{ color: 'var(--text)' }}>{s.spoken.join(', ')}</b></p>
           )}
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--red-bg)', borderRadius: 16, padding: '12px 14px', color: 'var(--red-text)' }}>
             <span style={{ flex: 'none', marginTop: 1 }}><I.Alert size={22} /></span>

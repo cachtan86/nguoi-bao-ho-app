@@ -218,6 +218,28 @@ function image(v: unknown): Image | undefined {
   return { mime_type: a.mime_type as string, data: a.data }
 }
 
+// The second, situation-specific question (13/12). `nghi_khi` says which answer is the suspicious one.
+export type CauHoi2 = { cau_hoi: string; nghi_khi: 'Co' | 'Khong' }
+const MAX_Q2 = 160
+// From the model: anything malformed is dropped (the app then uses its fallback question).
+function modelQ2(v: unknown, xungHo: string): CauHoi2 | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  if (typeof o.cau_hoi !== 'string') return null
+  let q = cleanText(o.cau_hoi.trim(), xungHo) as string
+  if (q.length < 6 || q.length > MAX_Q2) return null
+  if (!q.endsWith('?')) q += '?'
+  return { cau_hoi: q, nghi_khi: o.nghi_khi === 'Khong' ? 'Khong' : 'Co' }
+}
+// From the app: a bad value is the caller's mistake, so it is refused.
+function bodyQ2(v: unknown): CauHoi2 | null {
+  if (v == null) return null
+  if (typeof v !== 'object') throw new HttpError(400, 'cau_hoi_them không hợp lệ')
+  const o = v as Record<string, unknown>
+  if (o.nghi_khi !== 'Co' && o.nghi_khi !== 'Khong') throw new HttpError(400, 'nghi_khi không hợp lệ')
+  return { cau_hoi: str(o.cau_hoi, 'cau_hoi_them', MAX_Q2), nghi_khi: o.nghi_khi }
+}
+
 // ---- the three tasks ----
 export async function nhanDien(body: Record<string, unknown>, env: Env, f: Fetch) {
   const gd = giaoDich(body.giao_dich)
@@ -235,7 +257,8 @@ export async function nhanDien(body: Record<string, unknown>, env: Env, f: Fetch
   const chuTrongAnh = img && typeof out.chu_trong_anh === 'string' ? out.chu_trong_anh.slice(0, 500) : null
   const scenarios = keepEvidenced(found, `${gd.noi_dung} ${chuTrongAnh ?? ''}`)
   const mucDich = gd.nguon === 'chuyen_tien' ? purpose(out.muc_dich) : null
-  return { level: levelAI1(scenarios, gd.momo_flag_vao), scenarios, muc_dich: mucDich, reason: cleanText(out.reason, xungHo), chu_trong_anh: chuTrongAnh, ms, model }
+  const cauHoi2 = gd.nguon === 'chuyen_tien' ? modelQ2(out.cau_hoi_2, xungHo) : null
+  return { level: levelAI1(scenarios, gd.momo_flag_vao), scenarios, muc_dich: mucDich, cau_hoi_2: cauHoi2, reason: cleanText(out.reason, xungHo), chu_trong_anh: chuTrongAnh, ms, model }
 }
 
 // AI-0 (13/12): labels each past transfer's purpose and sums up Mẹ's habits in plain words.
@@ -274,7 +297,10 @@ export async function hoiLai(body: Record<string, unknown>, env: Env, f: Fetch) 
   const pick = body.chi_hoi ?? all.map((_, i) => i)
   if (!Array.isArray(pick) || !pick.length || new Set(pick).size !== pick.length || !pick.every((i) => Number.isInteger(i) && i >= 0 && i < all.length))
     throw new HttpError(400, 'chi_hoi không hợp lệ')
-  const questions = (pick as number[]).map((i) => all[i])
+  const fixed = (pick as number[]).map((i) => all[i])
+  // Since 13/12 the app also asks one question written for this situation, after the fixed one.
+  const extra = bodyQ2(body.cau_hoi_them)
+  const questions = extra ? [...fixed, extra.cau_hoi] : fixed
   const raw = body.cau_tra_loi_tho
   if (!Array.isArray(raw) || raw.length !== questions.length) throw new HttpError(400, `Cần đủ ${questions.length} câu trả lời`)
   const spoken = raw.map((a, i) => str(a, `câu trả lời ${i + 1}`, 300))
@@ -287,8 +313,13 @@ export async function hoiLai(body: Record<string, unknown>, env: Env, f: Fetch) 
   const answers = out.cau_tra_loi
   if (!Array.isArray(answers) || answers.length !== questions.length || !answers.every((a) => ANSWERS.has(a as string)))
     throw new HttpError(502, 'Trợ lý trả lời không đúng dạng, thử lại nhé.')
-  const level = questions.length === all.length ? levelAI2(answers as string[]) : levelKeyQuestion(answers as string[])
-  return { level, cau_tra_loi: answers, so_cau_co: answers.filter((a) => a === 'Co').length, reason: cleanText(out.reason, xungHo), ms, model }
+  const a = answers as string[]
+  // Fixed questions: Có is the suspicious answer. The extra question says its own (nghi_khi).
+  const nghi = a.map((x, i) => (extra && i === fixed.length ? x === extra.nghi_khi : x === 'Co'))
+  const baseLevel = fixed.length === all.length ? levelAI2(a.slice(0, fixed.length)) : levelKeyQuestion(a.slice(0, fixed.length))
+  // One suspicious answer is enough to hold the money (team rule 13/12).
+  const level = extra && nghi[fixed.length] ? 'Do' : baseLevel
+  return { level, cau_tra_loi: answers, nghi, so_cau_co: answers.filter((a) => a === 'Co').length, reason: cleanText(out.reason, xungHo), ms, model }
 }
 
 export async function tomTat(body: Record<string, unknown>, env: Env, f: Fetch) {

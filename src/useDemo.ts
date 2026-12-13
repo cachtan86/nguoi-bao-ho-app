@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { aiConfigured, hoiLai, hocThoiQuen, nhanDien, tomTat, type Anh, type GiaoDich, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
+import { aiConfigured, hoiLai, hocThoiQuen, nhanDien, tomTat, type Anh, type GiaoDich, type CauHoi2, type HoiLai, type NhanDien, type QuestionSet, type TomTat } from './ai'
 import { PAST_30, clockOf, clockText, habitSummary, knownAcc, learnHabits, type Clock, type Habit } from './habits'
 import { layersOf, type LayerResult } from './layers'
 import { ai_2_hoi_thoai_muc_vang as AI2 } from '../supabase/functions/_shared/prompts.json'
@@ -42,6 +42,8 @@ export type State = {
   noAns: boolean; readOn: boolean; blocked: number; warns: number; hotline: boolean
   blockedList: Blocked[]
   tx: Tx; askGd: GiaoDich | null; askPreview: string | null; qset: QuestionSet
+  // 13/12: the second question, written by AI-1 for this situation (or a fallback); set when the questions start.
+  q2: CauHoi2 | null
   amountInput: string; qrScanning: boolean
   honorific: string; userName: string
   ai1: Slot<NhanDien>; ai2: Slot<HoiLai>; ai3: Slot<TomTat>; askAi: Slot<NhanDien>
@@ -110,7 +112,7 @@ const init = (): State => ({
   me: 'idle', con: 'start', q: 0, ans: [], spoken: [], ctx: null, level: null, after: false, paid: false, contra: false,
   mb: 'home', cb: 'home', say: -1, t: [true, true, false], limit: 5, first: true, hold: true, report: true,
   verdict: null, adv: null, res: null, cd: 0, noAns: false, readOn: false, blocked: 0, warns: 0, hotline: false, blockedList: [],
-  tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
+  tx: TX_FLAG, askGd: null, askPreview: null, qset: 'mac_dinh', q2: null, amountInput: '', qrScanning: false, honorific: 'mẹ', userName: 'Hoa', ai1: IDLE, ai2: IDLE, ai3: IDLE, askAi: IDLE, ruleNote: null, demo: null, epoch: 0,
   backup: null, lanMsg: false, talked: false, noAnsPlan: false, history: [], flow: 0,
   mode: 'cung', lanHist: false, manual: EMPTY_MANUAL, paste: '', pasteErr: null,
   pendingProt: null, remote: false, lanLock: true, locked: false, faceFor: null, faceSt: 'scan', faceBack: 'home',
@@ -126,8 +128,23 @@ export const QUESTION_SETS: Record<QuestionSet, string[]> = AI2.bo_cau_hoi
 // Since 30/11 Mẹ answers one question only, the one that best tells a scam apart:
 // someone is coaching her on the phone (police set) / told her to keep it from Lan (investment set).
 export const KEY_Q: Record<QuestionSet, number> = { mac_dinh: 2, dau_tu: 2 }
-export const QUESTION_COUNT = 1
+// 13/12 (Huy, team approved): a second question that fits the situation follows the key one.
+// One suspicious answer holds the money; both calm stays Vàng.
+export const QUESTION_COUNT = 2
 export const keyQuestion = (set: QuestionSet) => QUESTION_SETS[set][KEY_Q[set]]
+const Q2_FALLBACK = AI2.bo_cau_hoi_2_du_phong as Record<string, CauHoi2>
+export function fallbackQ2(scenarios: string[]): CauHoi2 {
+  const hit = Object.keys(Q2_FALLBACK).find((k) => k !== 'mac_dinh' && scenarios.includes(k))
+  return Q2_FALLBACK[hit ?? 'mac_dinh']
+}
+// Question i (0 or 1) as Mẹ sees it, before x() swaps in her honorific.
+export const questionAt = (s: Pick<State, 'qset' | 'q2'>, i: number) => (i === 0 ? keyQuestion(s.qset) : (s.q2 ?? fallbackQ2([])).cau_hoi)
+// Without the AI: does this spoken answer match the suspicious one?
+function localSuspicious(text: string, nghi: 'Co' | 'Khong'): boolean {
+  if (nghi === 'Co') return localYes(text)
+  const w = text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
+  return w.includes('không') || w.includes('chưa')
+}
 const YES_PHRASES: Record<QuestionSet, string[]> = {
   mac_dinh: ['Có người xưng công an hoặc ngân hàng', 'Bị dặn giữ bí mật với Lan', 'Đang bị giữ máy, chỉ từng bước', 'Có người dặn cách trả lời Trợ lý'],
   dau_tu: ['Được hứa lãi cao, không lỗ', 'Bị giục chuyển ngay kẻo mất suất', 'Bị dặn đừng nói với Lan', 'Có người dặn cách trả lời Trợ lý'],
@@ -318,7 +335,7 @@ export function derive(s: State) {
   const ai3 = s.ai3.st === 'done' ? s.ai3.r! : null
 
   const rows: { k: string; v: string; dot: string }[] = []
-  const said = s.ans.map((a) => (a ? YES_PHRASES[s.qset][KEY_Q[s.qset]] : null)).filter(Boolean)
+  const said = s.ans.map((a, i) => (!a ? null : i === 0 ? YES_PHRASES[s.qset][KEY_Q[s.qset]] : `Hỏi “${questionAt(s, 1)}”, Mẹ nói “${s.spoken[1] ?? ''}”`)).filter(Boolean)
   // Only say "chuyển" in the past once the money really went out.
   const verb = s.paid ? 'Mẹ đã chuyển' : 'Mẹ định chuyển'
   if (ai3 && s.level === 'strong') {
@@ -339,7 +356,8 @@ export function derive(s: State) {
       dot: 'var(--guardian)',
     })
     if (isSplit) rows.push({ k: 'Khác thường', v: 'Ngân hàng chưa cảnh báo, nhưng khác thói quen của Mẹ', dot: 'var(--yellow)' })
-    for (const l of ruleLit) rows.push({ k: `Lớp ${l.id} · ${l.name}`, v: l.detail, dot: l.id === 'D' ? 'var(--red)' : 'var(--yellow)' })
+    // Plain sign labels on Lan's phone; the layer letters stay internal (Huy 13/12).
+    for (const l of ruleLit) rows.push({ k: l.name, v: l.detail, dot: l.id === 'D' ? 'var(--red)' : 'var(--yellow)' })
     if (L?.habit.fit) rows.push({ k: 'Thói quen', v: L.habit.line, dot: 'var(--green)' })
     if (said.length) rows.push({ k: 'Mẹ trả lời', v: said.join('. '), dot: 'var(--red)' })
     if (s.contra && s.tx.note) rows.push({ k: 'Mâu thuẫn', v: `Mẹ trả lời Không, nhưng lời nhắn nhắc “${s.tx.note}”`, dot: 'var(--red)' })
@@ -421,7 +439,7 @@ export function derive(s: State) {
   // One short line each (fits a 360px phone): what the AI is doing now, or what to tap next.
   if (M === 'transfer') aiMe = s.ai1.st === 'loading' ? 'AI-1 đang đọc lời nhắn…' : 'AI-1 nhận diện chiêu lừa'
   else if (M === 'verdict' || M === 'warn') aiMe = 'AI-1 nhận diện chiêu lừa'
-  else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 đang hiểu câu trả lời…' : 'AI-2 hỏi lại 1 câu'
+  else if (M === 'ai') aiMe = s.ai2.st === 'loading' ? 'AI-2 đang hiểu câu trả lời…' : `AI-2 hỏi lại câu ${Math.min(s.spoken.length + 1, QUESTION_COUNT)}/${QUESTION_COUNT}`
   else if (M === 'scan' || M === 'askBad' || M === 'askOk') aiMe = 'AI-1 đọc ảnh, link, lời kể'
   if (s.ruleNote && (M === 'ai' || M === 'askBad' || M === 'askOk' || M === 'yellow' || M === 'hold' || M === 'ack')) aiMe = s.ruleNote
   let aiCon = 'Bước này không dùng AI'
@@ -488,11 +506,12 @@ export function derive(s: State) {
     noAnsBusy: !!s.demo,
     rcpInit: s.tx.name[0], rcpName: s.tx.name, rcpAcc: s.tx.acc, amt: fx.amt, note: s.tx.note, needAmount,
     sendLabel: objective ? 'Tiếp tục' : 'Chuyển',
-    proceedLabel: holdNow ? (s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 1 câu' : 'Tiếp tục',
+    proceedLabel: holdNow ? (s.hold ? (s.t[0] ? 'Giữ tiền lại, báo Lan' : 'Giữ tiền lại') : 'Tiếp tục') : s.t[1] ? 'Trả lời 2 câu' : 'Tiếp tục',
     newBig, lit, ruleLit, habitCheck: L?.habit ?? null, clockText: clockText(s.clock ?? clockOf()),
     layerReason: ruleLit.length ? x(ruleLit.map((l) => l.detail).join('. ') + '.') : '',
     tu: s.mode === 'tu', typed: s.tx.source === 'manual' || s.tx.source === 'paste',
-    qText: x(keyQuestion(s.qset)),
+    qText: x(questionAt(s, Math.min(s.spoken.length, QUESTION_COUNT - 1))),
+    qNo: Math.min(s.spoken.length, QUESTION_COUNT - 1) + 1,
     notifyText: s.level === 'strong' ? 'Đã báo Lan' : 'Đã báo Lan để ý',
     stillLocked,
     stillLabel: s.locked ? 'Lan đã tạm khóa' : stillLocked ? `Vẫn chuyển sau ${mmss(s.cd)}` : 'Vẫn chuyển',
@@ -714,17 +733,18 @@ export function useDemo() {
       if (!aiConfigured) throw new Error('offline')
       upd({ ai2: { st: 'loading' } })
       const set = sRef.current.qset
-      const r = await hoiLai(sRef.current.tx.gd, spoken, set, [KEY_Q[set]], derive(sRef.current).addr)
+      const r = await hoiLai(sRef.current.tx.gd, spoken, set, [KEY_Q[set]], derive(sRef.current).addr, sRef.current.q2 ?? fallbackQ2([]))
       if (id !== run.current) return
       upd({ ai2: { st: 'done', r } })
       level = r.level
       answers = r.cau_tra_loi
-      ans = r.cau_tra_loi.map((a) => a === 'Co')
+      ans = r.nghi ?? r.cau_tra_loi.map((a) => a === 'Co')
     } catch (e) {
       if (id !== run.current) return
       upd({ ai2: { st: 'error', err: errMsg(e) } })
-      ans = spoken.map(localYes)
-      // Same rule as the AI side for the single key question: yes is Đỏ, no stays Vàng.
+      const q2 = sRef.current.q2 ?? fallbackQ2([])
+      ans = spoken.map((t, i) => (i === 0 ? localYes(t) : localSuspicious(t, q2.nghi_khi)))
+      // Same rule as the AI side: one suspicious answer is Đỏ, both calm stays Vàng.
       level = ans.some(Boolean) ? 'Do' : 'Vang'
       ruleNote = RULE_NOTE
     }
@@ -754,7 +774,7 @@ export function useDemo() {
     clearTimeout(noteTimer.current)
     upd((p) => ({ history: freezeHistory(p), flow: Date.now(), res: null, verdict: null }))
     upd({
-      me: 'transfer', tx, ctx: null, level: null, ans: [], spoken: [], q: 0, after: false, paid: false, contra: false,
+      me: 'transfer', tx, ctx: null, level: null, ans: [], spoken: [], q: 0, q2: null, after: false, paid: false, contra: false,
       noAns: false, hotline: false, ai1: IDLE, ai2: IDLE, ai3: IDLE, ruleNote: null, amountInput: '', qrScanning: false,
       lanMsg: false, talked: false, cd: 0,
     })
@@ -779,7 +799,7 @@ export function useDemo() {
     const d = derive(p)
     if (p.me !== 'verdict') return
     if (d.holdNow) { strongTransfer({}, null); return }
-    if (p.t[1]) { upd({ me: 'ai', q: 0, ans: [], spoken: [], ai2: IDLE, qset: chooseQuestionSet(p.ai1.r?.scenarios ?? []) }); return }
+    if (p.t[1]) { upd({ me: 'ai', q: 0, ans: [], spoken: [], ai2: IDLE, qset: chooseQuestionSet(p.ai1.r?.scenarios ?? []), q2: p.ai1.r?.cau_hoi_2 ?? fallbackQ2(p.ai1.r?.scenarios ?? []) }); return }
     upd({ me: 'ack', paid: true, contra: false, ...bumpOff(p), ...alertLan(p, 'mild', { ctx: 'transfer' }) })
   }
 
@@ -872,6 +892,9 @@ export function useDemo() {
       await sleep(1300)
       if (id !== run.current) return
       await answerText(demo.answers[KEY_Q[sRef.current.qset]] ?? 'Không')
+      await sleep(1300)
+      if (id !== run.current) return
+      await answerText(demo.answer2 ?? 'Mẹ không nhớ rõ')
     }
     if (id === run.current) upd({ demo: null })
   }
